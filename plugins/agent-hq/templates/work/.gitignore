@@ -1,0 +1,14 @@
+# Binary and transient files stay local
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.pdf
+*.mp4
+*.webm
+export/
+logs/
+*.log
+*.pid
+.DS_Store

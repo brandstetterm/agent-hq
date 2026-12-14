@@ -1,0 +1,20 @@
+{
+  "description": "agent-hq core guardrails: no hook bypass, no merge/ready, no broad process kills, bot-review round cap, read brake for read-only subagents",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "timeout": 15,
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

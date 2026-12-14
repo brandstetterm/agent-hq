@@ -1,0 +1,30 @@
+{
+  "name": "agent-hq",
+  "owner": {
+    "name": "Manuel Brandstetter",
+    "url": "https://github.com/brandstetterm"
+  },
+  "description": "A reusable agent team for Claude Code: a lead session orchestrates subagents through research, decisions, tests-first implementation, gates, review and draft PR.",
+  "plugins": [
+    {
+      "name": "agent-hq",
+      "source": "./plugins/agent-hq",
+      "description": "Core: build/office leads, retro, init, 11 agent roles, process, hq.py, guardrail hooks."
+    },
+    {
+      "name": "stack-nextjs-pnpm",
+      "source": "./plugins/stack-nextjs-pnpm",
+      "description": "Stack knowledge for Next.js + pnpm + Vitest repos, plus a scoped-test guard."
+    },
+    {
+      "name": "stack-python-uv",
+      "source": "./plugins/stack-python-uv",
+      "description": "Stack knowledge for Python + uv + pytest + ruff repos."
+    },
+    {
+      "name": "kb-vault",
+      "source": "./plugins/kb-vault",
+      "description": "Optional long-term knowledge base with a feature atlas next to the work notes."
+    }
+  ]
+}

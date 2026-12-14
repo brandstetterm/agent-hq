@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-hq visuals</title>
+<meta name="claude:search" content="Four alternative README visuals for agent-hq, a Claude Code plugin marketplace for an agent team: a colourful plugin stack hero, a file-explorer view of every folder and Markdown file init creates with an Obsidian-compatible badge, a ring diagram of the build loop and a learnings flow. Each is a 2:1 frame made for screenshots, with line icons and one colour per plugin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0b0c10);--ink:light-dark(#111318,#eef0f4);--mute:light-dark(#555b66,#a0a6b2);
+--core:#ff5a36;--next:#2f6bff;--py:#ffc531;--kb:#7c5cff;--proj:#10b39b;--pink:#ff4d8d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.band{padding:clamp(24px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+.intro h1{font-size:clamp(32px,4.5vw,48px);font-weight:800;letter-spacing:-.02em}
+.intro p{color:var(--mute);max-width:70ch;margin:12px 0 0}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:999px;background:light-dark(#fff,#1a1c22);border:1px solid light-dark(#dde0e5,#2a2d35)}
+.nav a:focus-visible{outline:2px solid var(--next);outline-offset:2px}
+.var{margin-top:44px}
+.var .head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.var .head b{font:700 22px "Inter Tight",sans-serif}
+.var .head span{color:var(--mute);font-size:15px}
+.scroll{overflow-x:auto;border-radius:18px}
+.frame{width:1280px;height:640px;border-radius:18px;position:relative;overflow:hidden;font-size:15px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px}
+
+/* A */
+.A{background:#111318;color:#f2f3f5;display:grid;grid-template-columns:470px 1fr;gap:40px;padding:56px}
+.A h2{font-size:50px;font-weight:800;letter-spacing:-.025em;line-height:1.02}
+.A h2 em{font-style:normal;color:var(--core)}
+.A p{color:#b9bec8;margin:18px 0 26px;font-size:17px;line-height:1.5}
+.A .cmd{background:#1d2027;border:1px solid #2c3039;border-radius:12px;padding:14px 16px;font-size:13px;white-space:nowrap;line-height:1.75;color:#d7dbe2}
+.A .cmd i{font-style:normal;color:#6f7685}
+.A .stack{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:center;position:relative}
+.tile{border-radius:16px;padding:18px 20px;position:relative}
+.tile h3{font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.tile small{display:block;font-size:13px;opacity:.85;margin-bottom:6px;font-weight:600}
+.tile ul{margin:10px 0 0;padding:0;list-style:none;font-size:14px;display:flex;flex-wrap:wrap;gap:6px}
+.tile li{background:rgba(255,255,255,.18);padding:3px 9px;border-radius:999px}
+.t-core{grid-column:1/3;background:var(--core);color:#fff}
+.t-next{background:var(--next);color:#fff}
+.t-py{background:var(--py);color:#231a00}
+.t-py li{background:rgba(0,0,0,.1)}
+.t-kb{background:var(--kb);color:#fff}
+.t-proj{background:#f2f3f5;color:#111318;border:2px dashed var(--proj)}
+.t-proj li{background:#e3f6f2;color:#0b5f53}
+.A .glow{position:absolute;inset:auto -120px -160px auto;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,54,.28),transparent 65%);pointer-events:none}
+
+/* B */
+.B{background:#fbfbfc;color:#111318;display:grid;grid-template-columns:600px 1fr;gap:36px;padding:28px 48px}
+.win{background:#fff;border-radius:14px;box-shadow:0 20px 50px rgba(17,19,24,.14),0 0 0 1px #e6e8ec;overflow:hidden;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;padding:11px 14px;background:#f1f2f5;border-bottom:1px solid #e6e8ec;font-size:13px;color:#555b66}
+.bar i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.tree{padding:8px 6px 8px;font-size:14px;line-height:1;flex:1}
+.row{display:flex;align-items:center;gap:8px;height:22.5px;padding-right:10px;border-radius:6px;white-space:nowrap}
+.row .n{font-family:"JetBrains Mono",monospace;font-size:13.5px}
+.row .d{margin-left:auto;color:#8a909b;font-size:12.5px}
+.row.hl{background:#fff4f1}
+.row svg.i{width:17px;height:17px}
+.B .side h2{font-size:38px;font-weight:800;letter-spacing:-.02em}
+.B .side p{color:#555b66;margin:12px 0 18px;font-size:16px}
+.legend{display:grid;gap:10px}
+.lg{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;background:#fff;border:1px solid #eceef1;border-radius:12px;padding:12px 14px}
+.lg .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff}
+.lg b{display:block;font:700 15px "Inter Tight",sans-serif}
+.lg span{font-size:13.5px;color:#555b66;line-height:1.4;display:block;margin-top:2px}
+.obs{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 16px;border-radius:12px;background:linear-gradient(90deg,#efeaff,#f7f4ff);border:1px solid #ddd3ff}
+.obs b{font:700 15px "Inter Tight",sans-serif;color:#3b2a8f}
+.obs span{font-size:13.5px;color:#5a4a9e;display:block}
+
+/* C */
+.C{background:#fff7f2;color:#111318;display:grid;grid-template-columns:720px 1fr;gap:12px;padding:20px 48px 20px 10px}
+.C svg.ring{width:720px;height:600px}
+.C h2{font-size:38px;font-weight:800;letter-spacing:-.02em}
+.C p{color:#5b5550;margin:12px 0 20px;font-size:16px}
+.C .side{align-self:center}
+.who{display:grid;gap:10px}
+.who div{display:flex;gap:12px;align-items:center;font-size:15px}
+.who i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.C .facts{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.C .facts span{background:#fff;border:1px solid #f1dfd5;border-radius:10px;padding:8px 12px;font-size:14px}
+.C .facts b{font:800 20px "Inter Tight",sans-serif;margin-right:4px}
+
+/* D */
+.D{background:linear-gradient(135deg,#0f2b2a 0%,#102028 100%);color:#eaf6f4;padding:48px 56px;display:grid;grid-template-rows:auto 1fr;gap:28px}
+.D h2{font-size:42px;font-weight:800;letter-spacing:-.02em}
+.D h2 + p{color:#9fc7c1;margin-top:10px;font-size:17px;max-width:70ch}
+.flow{display:grid;grid-template-columns:270px 60px 250px 60px 1fr;align-items:center}
+.src{display:grid;gap:10px}
+.src div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:14.5px}
+.arrow{height:2px;background:#5fd1c1;position:relative;margin:0 8px}
+.arrow::after{content:"";position:absolute;right:-2px;top:-5px;border:6px solid transparent;border-left:9px solid #5fd1c1}
+.retro{background:#5fd1c1;color:#06302b;border-radius:18px;padding:22px;text-align:center}
+.retro h3{font-size:24px;font-weight:800;margin-top:8px}
+.retro p{font-size:14px;margin-top:6px}
+.retro svg.i{width:38px;height:38px;stroke-width:1.6}
+.lanes{display:grid;gap:12px}
+.lane{border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center}
+.lane .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.22)}
+.lane b{font:800 18px "Inter Tight",sans-serif}
+.lane span{display:block;font-size:13.5px;opacity:.9;margin-top:2px}
+.lane code{font-size:12.5px;background:rgba(0,0,0,.18);padding:2px 7px;border-radius:6px}
+.l-core{background:var(--core);color:#fff}.l-stack{background:var(--next);color:#fff}.l-proj{background:var(--proj);color:#fff}
+.shot .intro,.shot .var .head{display:none}.shot .band{padding:0}.shot .var{margin:0}.shot .wrap{max-width:none}.shot .scroll,.shot .frame{border-radius:0}
+@media(prefers-reduced-motion:no-preference){.nav a{transition:background .15s}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+ <symbol id="term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/></symbol>
+ <symbol id="bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9 17h6"/><circle cx="12" cy="3.5" r="1"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></symbol>
+ <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+ <symbol id="layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+ <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol>
+ <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4 1.6 4.5 4"/></symbol>
+ <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+ <symbol id="code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+ <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="pr" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17V9a3 3 0 0 0-3-3h-4M13 3.5L10.5 6 13 8.5"/></symbol>
+ <symbol id="hand" viewBox="0 0 24 24"><path d="M12 21a7 7 0 0 1-7-7V9a1.5 1.5 0 0 1 3 0v3V5.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V6.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7z"/></symbol>
+ <symbol id="archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8M10 12h4"/></symbol>
+ <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></symbol>
+ <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></symbol>
+ <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+ <symbol id="loop" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+ <symbol id="gem" viewBox="0 0 24 24"><path d="M12 2l6.5 5.5L16 22H8L5.5 7.5z" fill="#7c5cff" stroke="#5b3fe0"/><path d="M12 2L9.5 12 8 22M12 2l2.5 10L16 22M5.5 7.5l4 4.5h5l4-4.5" stroke="#c9bcff" stroke-width="1.2"/></symbol>
+</svg>
+
+<section class="band intro">
+ <div class="wrap">
+  <h1>agent-hq: four README visuals</h1>
+  <p>Each frame is 1280 × 640 (2:1), the size GitHub shows best. Screenshot the frame itself; colours are fixed per frame so they look the same in light and dark mode. One colour per plugin throughout: core orange, Next.js blue, Python yellow, kb-vault violet, your project teal.</p>
+  <nav class="nav"><a href="#hero">A · Plugin stack</a><a href="#files">B · What init creates</a><a href="#loop">C · Build loop</a><a href="#learn">D · Learnings flow</a></nav>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+
+<div class="var" id="hero">
+ <div class="head"><b>A · Plugin stack</b><span>hero for the top of the README</span></div>
+ <div class="scroll"><div class="frame A">
+  <div style="align-self:center">
+   <span class="chip" style="background:#2a1a16;color:#ff9a80"><svg class="i"><use href="#bot"/></svg>Claude Code plugin marketplace</span>
+   <h2 style="margin-top:18px">Your agent team,<br><em>installable</em> in<br>any project.</h2>
+   <p>A lead session runs research, decisions, tests-first code, gates, review and a draft PR. You stay the product owner, in chat.</p>
+   <div class="cmd mono"><i>$</i> claude plugin marketplace add brandstetterm/agent-hq<br><i>$</i> claude plugin install agent-hq@agent-hq<br><i>›</i> /agent-hq:init</div>
+  </div>
+  <div class="stack">
+   <div class="tile t-core"><small>core plugin</small><h3><svg class="i" style="width:26px;height:26px"><use href="#layers"/></svg>agent-hq</h3>
+    <ul><li>build-lead</li><li>office-lead</li><li>retro</li><li>init</li><li>11 agent roles</li><li>process</li><li>hq.py</li><li>guardrails</li></ul></div>
+   <div class="tile t-next"><small>stack pack</small><h3><svg class="i"><use href="#code"/></svg>nextjs-pnpm</h3><ul><li>vitest</li><li>gates</li><li>worktrees</li></ul></div>
+   <div class="tile t-py"><small>stack pack</small><h3><svg class="i"><use href="#code"/></svg>python-uv</h3><ul><li>pytest</li><li>ruff</li><li>alembic</li></ul></div>
+   <div class="tile t-kb"><small>optional</small><h3><svg class="i"><use href="#book"/></svg>kb-vault</h3><ul><li>feature atlas</li><li>ADRs</li><li>invariants</li></ul></div>
+   <div class="tile t-proj"><small style="color:#0b7d6d">your project</small><h3><svg class="i" style="color:#10b39b"><use href="#folder"/></svg>profile + notes</h3><ul><li>profile.toml</li><li>work/*.md</li><li>learnings</li></ul></div>
+  </div>
+  <div class="glow"></div>
+ </div></div>
+</div>
+
+<div class="var" id="files">
+ <div class="head"><b>B · What init creates</b><span>every folder and Markdown file, Obsidian-compatible</span></div>
+ <div class="scroll"><div class="frame B">
+  <div class="win">
+   <div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span style="margin-left:8px" class="mono">my-project — after /agent-hq:init</span></div>
+   <div class="tree" id="tree"></div>
+  </div>
+  <div class="side">
+   <h2>Plain Markdown,<br>in your repo.</h2>
+   <p>The plugin ships only the skeleton. Every note the team writes lives in your project, versioned with git.</p>
+   <div class="legend" id="legend"></div>
+   <div class="obs"><svg class="i" style="width:34px;height:34px;stroke:none"><use href="#gem"/></svg><div><b>Works as an Obsidian vault</b><span>Open the work folder in Obsidian: plain links, no plugins needed. Any editor works too.</span></div></div>
+  </div>
+ </div></div>
+</div>
+
+<div class="var" id="loop">
+ <div class="head"><b>C · Build loop</b><span>who does what, and where you decide</span></div>
+ <div class="scroll"><div class="frame C">
+  <svg class="ring" id="ring" viewBox="0 0 720 600" role="img" aria-label="The build loop as a ring of twelve steps from intake to archive, coloured by who does each step; two steps stop for the owner."></svg>
+  <div class="side">
+   <span class="chip" style="background:#ffe3d8;color:#b3341a"><svg class="i"><use href="#term"/></svg>/agent-hq:build-lead &lt;task&gt;</span>
+   <h2 style="margin-top:16px">Twelve steps,<br>two stops for you.</h2>
+   <p>The lead orchestrates and runs the gates itself. Agents do one work package each. You answer question cards and review the draft PR — nothing else.</p>
+   <div class="who">
+    <div><i style="background:var(--core)"><svg class="i" style="width:16px;height:16px"><use href="#gear"/></svg></i>Lead session — orchestrates, runs deterministic gates</div>
+    <div><i style="background:var(--next)"><svg class="i" style="width:16px;height:16px"><use href="#bot"/></svg></i>Subagent — one role, one work package</div>
+    <div><i style="background:var(--proj)"><svg class="i" style="width:16px;height:16px"><use href="#hand"/></svg></i>You — decide and review in chat</div>
+   </div>
+   <div class="facts"><span><b>11</b>roles</span><span><b>≤4</b>agents in parallel</span><span><b>3</b>review rounds max</span></div>
+  </div>
+ </div></div>
+</div>
+
+<div class="var" id="learn">
+ <div class="head"><b>D · Learnings flow</b><span>how corrections become rules</span></div>
+ <div class="scroll"><div class="frame D">
+  <div>
+   <h2>Every correction becomes a rule — in the right place.</h2>
+   <p>The retro reads metrics and repeated corrections, proposes at most five changes, and tags each one. The tag decides where it lands.</p>
+  </div>
+  <div class="flow">
+   <div class="src">
+    <div><svg class="i"><use href="#chart"/></svg>Blockers per stage, rounds, agent time</div>
+    <div><svg class="i"><use href="#chat"/></svg>Corrections you had to repeat</div>
+    <div><svg class="i"><use href="#pr"/></svg>Fix and revert PRs after merge</div>
+    <div><svg class="i"><use href="#eye"/></svg>Late blockers from review and bots</div>
+   </div>
+   <div class="arrow"></div>
+   <div class="retro"><svg class="i"><use href="#loop"/></svg><h3>/agent-hq:retro</h3><p>≤ 5 proposals as question cards · you approve</p></div>
+   <div class="arrow"></div>
+   <div class="lanes">
+    <div class="lane l-core"><div class="ic"><svg class="i"><use href="#layers"/></svg></div><div><b>core</b><span>helps any team using agents → proposal for <code>plugins/agent-hq</code></span></div></div>
+    <div class="lane l-stack"><div class="ic"><svg class="i"><use href="#code"/></svg></div><div><b>stack</b><span>one toolchain → proposal for <code>plugins/stack-*</code></span></div></div>
+    <div class="lane l-proj"><div class="ic"><svg class="i"><use href="#folder"/></svg></div><div><b>project</b><span>this project only → <code>.agent-hq/learnings.md</code></span></div></div>
+   </div>
+  </div>
+ </div></div>
+</div>
+
+</div>
+</section>
+
+<script>
+{
+if(location.search.includes('shot'))document.documentElement.classList.add('shot');
+const C={core:'#ff5a36',next:'#2f6bff',py:'#e0a800',kb:'#7c5cff',proj:'#10b39b',pink:'#ff4d8d',gray:'#8a909b',build:'#ff5a36',office:'#10b39b'};
+const T=[
+ [0,'folder','my-project/',C.gray],
+ [1,'folder','.agent-hq/',C.core],
+ [2,'file','profile.toml',C.py,'repos, stacks, gates, IDs',1],
+ [2,'file','learnings.md',C.next,'project-only rules'],
+ [1,'folder','.claude/',C.gray],
+ [2,'file','settings.json',C.proj,'ask before comments, issues'],
+ [1,'file','CLAUDE.md',C.next,'+ agent-hq block'],
+ [1,'folder','notes/work/',C.kb,'work_root',1],
+ [2,'file','README.md',C.next,'zone rules'],
+ [2,'file','Desk.md',C.next,'what waits on you',1],
+ [2,'folder','me/',C.pink],
+ [3,'file','tasks.md',C.next,'your inbox'],
+ [2,'folder','build/',C.build],
+ [3,'file','board.md',C.next,'Backlog → Done'],
+ [3,'file','resume.md',C.next,'start of fresh sessions'],
+ [3,'file','timelog.md',C.next,'one row per topic'],
+ [3,'folder','inbox/  archive/',C.gray],
+ [3,'folder','topics/B-001-login-fix/',C.build,'per task'],
+ [4,'file','research.md  design.md  ledger.md',C.next],
+ [4,'file','packages/WP-01.md  timelog.md',C.next],
+ [2,'folder','office/',C.office,'same layout · draft.md per topic'],
+ [2,'file','.gitignore',C.gray,'screenshots, logs stay local']
+];
+document.getElementById('tree').innerHTML=T.map(r=>`<div class="row${r[5]?' hl':''}" style="padding-left:${10+r[0]*20}px"><svg class="i" style="color:${r[3]}"><use href="#${r[1]}"/></svg><span class="n">${r[2]}</span>${r[4]?`<span class="d">${r[4]}</span>`:''}</div>`).join('');
+
+const L=[
+ ['#ff5a36','folder','.agent-hq/','Profile and learnings. Machine-readable, committed with the project.'],
+ ['#7c5cff','inbox','notes/work/','Boards, topics with decision logs, archive with metrics. The lead keeps it current via hq.py.'],
+ ['#10b39b','shield','.claude/settings.json','Permission prompts merged in, never overwritten.']
+];
+document.getElementById('legend').innerHTML=L.map(l=>`<div class="lg"><div class="ic" style="background:${l[0]}"><svg class="i"><use href="#${l[1]}"/></svg></div><div><b class="mono" style="font-family:'JetBrains Mono',monospace;font-size:14px">${l[2]}</b><span>${l[3]}</span></div></div>`).join('');
+
+const S=[
+ ['Intake','inbox','lead'],['Research','search','agent'],['Expert panel','users','agent'],['Decide','hand','you'],
+ ['Design','pen','lead'],['Tests first','flask','agent'],['Implement','code','agent'],['Gates','shield','lead'],
+ ['Review','eye','agent'],['Draft PR','pr','agent'],['Your review','hand','you'],['Archive','archive','agent']
+];
+const col={lead:C.core,agent:C.next,you:C.proj};
+const cx=360,cy=300,R=200,svg=document.getElementById('ring');
+let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8c9bb"/></marker></defs>`;
+h+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#f1d9cd" stroke-width="10"/>`;
+const pt=i=>{const a=(-90+i*30)*Math.PI/180;return[cx+R*Math.cos(a),cy+R*Math.sin(a)]};
+S.forEach((s,i)=>{
+ const [x,y]=pt(i),c=col[s[2]],big=s[2]==='you';
+ const r=big?36:30;
+ h+=`<circle cx="${x}" cy="${y}" r="${r+6}" fill="#fff7f2"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+ h+=`<svg x="${x-(big?14:12)}" y="${y-(big?14:12)}" width="${big?28:24}" height="${big?28:24}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#${s[1]}"/></svg>`;
+ const a=(-90+i*30)*Math.PI/180,lx=cx+(R+(big?62:56))*Math.cos(a),ly=cy+(R+(big?62:56))*Math.sin(a);
+ const anc=Math.abs(Math.cos(a))<.3?'middle':(Math.cos(a)>0?'start':'end');
+ h+=`<text x="${lx}" y="${ly+5}" text-anchor="${anc}" font-family="Inter Tight,Inter,sans-serif" font-weight="700" font-size="${big?17:15}" fill="${big?'#0b7d6d':'#111318'}">${s[0]}</text>`;
+});
+h+=`<circle cx="${cx}" cy="${cy}" r="108" fill="#111318"/>`;
+h+=`<svg x="${cx-20}" y="${cy-72}" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ff5a36" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#loop"/></svg>`;
+h+=`<text x="${cx}" y="${cy+6}" text-anchor="middle" font-family="Inter Tight,sans-serif" font-weight="800" font-size="26" fill="#fff">build-lead</text>`;
+h+=`<text x="${cx}" y="${cy+32}" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" fill="#b9bec8">one topic · one draft PR</text>`;
+h+=`<text x="${cx}" y="${cy+52}" text-anchor="middle" font-family="Inter,sans-serif" font-size="12.5" fill="#b9bec8">fast: skips research → decide</text>`;
+svg.innerHTML=h;
+}
+</script>
+</body>
+</html>

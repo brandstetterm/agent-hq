@@ -1,0 +1,94 @@
+# Update
+
+How to move a project to a newer version of the agent-hq plugins, what an update changes and what it never touches.
+Back to the [README](../../README.md).
+
+## Update
+
+1. Fetch the latest catalog of the marketplace:
+
+   ```bash
+   claude plugin marketplace update agent-hq
+   ```
+
+2. Update each plugin the project uses, with the scope you installed it with:
+
+   ```bash
+   claude plugin update agent-hq@agent-hq --scope project
+   claude plugin update stack-nextjs-pnpm@agent-hq --scope project    # the packs you use
+   claude plugin update kb-vault@agent-hq --scope project             # if installed
+   ```
+
+3. Restart Claude Code. Plugins are loaded at session start; a running session keeps the old version.
+
+4. Check the setup in the project:
+
+   ```text
+   /agent-hq:init --check
+   ```
+
+5. Read the [CHANGELOG](../../CHANGELOG.md) entries since your last version. Some releases add profile keys or
+   template files; the changelog says whether you need to do anything.
+
+A running topic is safe to continue after an update: its state is in the work root, and the new lead picks it up with
+`/agent-hq:build-lead continue`.
+
+## Versions
+
+- Each plugin has its own version in `plugins/<name>/.claude-plugin/plugin.json`, following semantic versioning. All
+  plugins started at `0.1.0`.
+- `CHANGELOG.md` in the repo root lists the changes per plugin and release.
+- `claude plugin list` shows what is installed.
+- Stack packs and `kb-vault` declare a dependency on `agent-hq`. Update the core together with the packs.
+
+## What an update changes, and what it never touches
+
+| Changes | Never touched |
+|---------|---------------|
+| The installed plugin copy (skills, agents, process, templates, `hq.py`, hooks). It is a read-only cache that is replaced as a whole. | `.agent-hq/profile.toml` |
+| | `.agent-hq/learnings.md` |
+| | The work root (boards, topics, archive, `Desk.md`, `me/tasks.md`) |
+| | `.claude/settings.json`, `CLAUDE.md`, your project agents and skills (`.claude/agents/`, `.claude/skills/`) |
+| | The vault |
+
+That is why project rules must never be written into the plugin: an update would delete them. `/agent-hq:retro`
+writes project rules to `learnings.md` and generic proposals to a file in your work root.
+
+**New template files** (for example a new note in the work-root skeleton or the vault) are not copied into existing
+projects automatically. Pick them up with the setup commands, which only add missing files and never overwrite:
+
+- `/agent-hq:init` — adds missing work-root files, missing `ask` permissions and the `CLAUDE.md` block if absent.
+  `/agent-hq:init --refresh` only adds `[[repos]]` blocks for newly detected repos.
+- `/kb-vault:kb-vault-init` — adds missing vault template files.
+
+**New profile keys** have defaults, so an old profile keeps working. Add a key only when you want a value other than the
+default (see [Profile reference](../reference/profile.md)).
+
+## Update from a local clone (plugin development)
+
+When you work on the plugins themselves, point a project at your clone instead of the published repo.
+
+**Option 1 — local marketplace.** Add the clone as a marketplace and install from it:
+
+```bash
+claude plugin marketplace add /path/to/agent-hq
+claude plugin install agent-hq@agent-hq --scope project
+```
+
+The marketplace is named `agent-hq` either way. Remove the remote one first
+(`claude plugin marketplace remove agent-hq`) if both would be configured. After changing files in the clone, run
+`claude plugin marketplace update agent-hq`, then `claude plugin update agent-hq@agent-hq --scope project`, and restart.
+If the update reports nothing to do, bump `version` in the plugin's `plugin.json`: installed copies are kept per
+version.
+
+**Option 2 — load for one session.** Start Claude with the plugin folder directly; nothing is installed:
+
+```bash
+claude --plugin-dir /path/to/agent-hq/plugins/agent-hq --plugin-dir /path/to/agent-hq/plugins/stack-python-uv
+```
+
+Edits in the clone take effect at the next session start. Uninstall or disable the marketplace copy of the same plugin
+for that project first, so the two do not both load. For `hq.py doctor` to see plugins loaded this way, set
+`AGENT_HQ_PLUGIN_DIRS=/path/to/agent-hq/plugins`.
+
+More in [Contributing](../../CONTRIBUTING.md).

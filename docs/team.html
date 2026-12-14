@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-hq team chart</title>
+<meta name="claude:search" content="Org chart for agent-hq: you chat with one lead session, which delegates to a build team of eight subagents and an office team of three. A clean top-down tree of round avatars with icons, 1280 by 640 for a README.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0b0c10);--ink:light-dark(#111318,#eef0f4);--mute:light-dark(#555b66,#a0a6b2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0;font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+.intro p{color:var(--mute);max-width:72ch;margin:10px 0 0}
+.scroll{overflow-x:auto;border-radius:18px;margin-top:20px}
+.frame{width:1280px;height:640px;background:#fff;border-radius:18px;display:block}
+.shot .intro{display:none}.shot .band{padding:0}.shot .wrap{max-width:none}.shot .scroll,.shot .frame{border-radius:0;margin:0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+ <symbol id="term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10l3 2-3 2M12 15h5"/></symbol>
+ <symbol id="bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9 17h6"/><circle cx="12" cy="3.5" r="1"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/></symbol>
+ <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+ <symbol id="layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+ <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol>
+ <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4 1.6 4.5 4"/></symbol>
+ <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+ <symbol id="code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+ <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="pr" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M18 17V9a3 3 0 0 0-3-3h-4M13 3.5L10.5 6 13 8.5"/></symbol>
+ <symbol id="hand" viewBox="0 0 24 24"><path d="M12 21a7 7 0 0 1-7-7V9a1.5 1.5 0 0 1 3 0v3V5.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V6.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7z"/></symbol>
+ <symbol id="archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11h14V8M10 12h4"/></symbol>
+ <symbol id="inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></symbol>
+ <symbol id="pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></symbol>
+ <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+ <symbol id="loop" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+ <symbol id="gem" viewBox="0 0 24 24"><path d="M12 2l6.5 5.5L16 22H8L5.5 7.5z" fill="#7c5cff" stroke="#5b3fe0"/><path d="M12 2L9.5 12 8 22M12 2l2.5 10L16 22M5.5 7.5l4 4.5h5l4-4.5" stroke="#c9bcff" stroke-width="1.2"/></symbol>
+</svg>
+<section class="band intro"><div class="wrap">
+ <h1>Draft 2: who talks to whom</h1>
+ <p>Cleaner version: one tree, round avatars, names only, two labels on the lines that matter. Guardrails and the notes folder are left to the other visuals.</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap"><div class="scroll">
+ <svg class="frame" id="org" viewBox="0 0 1280 640" role="img" aria-label="You chat with the lead session; the lead delegates to a build team of eight roles and an office team of three."></svg>
+</div></div></section>
+<script>
+{
+const F='Inter Tight,Inter,sans-serif',G='#d5d9df';
+const B=[['researcher','search'],['expert','users'],['test-writer','flask',1],['implementer','code',1],['reviewer','eye',1],['ui-verifier','check',1],['pr-shepherd','pr',1],['archivist','archive']];
+const O=[['pr-reviewer','eye'],['issue-writer','pen'],['governance-analyst','chart']];
+let h='';
+const icon=(id,x,y,s,c)=>`<svg x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#${id}"/></svg>`;
+const txt=(x,y,t,o)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="${o.f||F}" font-size="${o.s||14}" font-weight="${o.w||600}" fill="${o.c||'#111318'}">${t}</text>`;
+const pill=(x,y,t,c,bg)=>{const w=t.length*7.1+28;return `<rect x="${x-w/2}" y="${y-14}" width="${w}" height="28" rx="14" fill="${bg}"/>`+txt(x,y+5,t,{s:13,w:600,c,f:'Inter,sans-serif'})};
+
+const youY=78,leadY=232,teamY=372,kidY=500;
+const bx=i=>96+i*102, ox=i=>930+i*125;
+const bC=(bx(0)+bx(7))/2, oC=ox(1);
+// lines
+h+=`<g stroke="${G}" stroke-width="2" fill="none">`;
+h+=`<path d="M640 ${youY+38} V${leadY-50}"/>`;
+h+=`<path d="M640 ${leadY+50} V${teamY-52} M${bC} ${teamY-52} H${oC} M${bC} ${teamY-52} V${teamY-16} M${oC} ${teamY-52} V${teamY-16}"/>`;
+h+=`<path d="M${bx(0)} ${kidY-62} H${bx(7)} M${bC} ${teamY+16} V${kidY-62}"/>`;
+B.forEach((_,i)=>h+=`<path d="M${bx(i)} ${kidY-62} V${kidY-30}"/>`);
+h+=`<path d="M${ox(0)} ${kidY-62} H${ox(2)} M${oC} ${teamY+16} V${kidY-62}"/>`;
+O.forEach((_,i)=>h+=`<path d="M${ox(i)} ${kidY-62} V${kidY-30}"/>`);
+h+=`</g>`;
+// line labels
+h+=pill(640,(youY+38+leadY-50)/2,'decisions and reviews, in chat','#0b7d6d','#e3f6f2');
+h+=pill(640,teamY-52,'one brief per work package','#555b66','#f1f2f4');
+// you
+h+=`<circle cx="640" cy="${youY}" r="36" fill="#10b39b"/>`+icon('hand',640,youY,30,'#fff');
+h+=txt(740,youY-4,'You',{s:22,w:800,c:'#111318'}).replace('text-anchor="middle"','text-anchor="start"');
+h+=txt(740,youY+18,'product owner',{s:14,w:500,c:'#6b717c',f:'Inter,sans-serif'}).replace('text-anchor="middle"','text-anchor="start"');
+// lead
+h+=`<circle cx="640" cy="${leadY}" r="50" fill="#111318"/><circle cx="640" cy="${leadY}" r="50" fill="none" stroke="#ff5a36" stroke-width="4"/>`+icon('gear',640,leadY,38,'#ff5a36');
+h+=txt(716,leadY-6,'Lead',{s:24,w:800}).replace('text-anchor="middle"','text-anchor="start"');
+h+=txt(716,leadY+17,'your session after /agent-hq:build-lead',{s:14,w:500,c:'#6b717c',f:'Inter,sans-serif'}).replace('text-anchor="middle"','text-anchor="start"');
+h+=txt(716,leadY+36,'plans · runs the gates · never writes code',{s:14,w:500,c:'#6b717c',f:'Inter,sans-serif'}).replace('text-anchor="middle"','text-anchor="start"');
+// team heads
+h+=pill(bC,teamY,'Build team','#fff','#2f6bff');
+h+=pill(oC,teamY,'Office team','#fff','#7c5cff');
+// kids
+const kid=(x,n,ic,c,tint,stack)=>{let s=`<circle cx="${x}" cy="${kidY}" r="30" fill="${tint}"/>`+icon(ic,x,kidY,24,c);
+ if(stack)s+=`<circle cx="${x+22}" cy="${kidY-22}" r="7" fill="#2f6bff" stroke="#fff" stroke-width="3"/>`;
+ return s+txt(x,kidY+52,n,{s:14,w:700})};
+B.forEach((b,i)=>h+=kid(bx(i),b[0],b[1],'#2f6bff','#e6edff',b[2]));
+O.forEach((o,i)=>h+=kid(ox(i),o[0],o[1],'#7c5cff','#efeaff'));
+// footer
+h+=`<circle cx="96" cy="606" r="6" fill="#2f6bff"/>`+`<text x="110" y="611" font-family="Inter,sans-serif" font-size="13.5" fill="#6b717c">loads the stack skill named in its brief — Next.js, Python or your own</text>`;
+h+=`<text x="1184" y="611" text-anchor="end" font-family="Inter,sans-serif" font-size="13.5" fill="#6b717c">max. 4 subagents at once · drafts leave only after your yes</text>`;
+document.getElementById('org').innerHTML=h;
+if(location.search.includes('shot'))document.documentElement.classList.add('shot');
+}
+</script>
+</body>
+</html>

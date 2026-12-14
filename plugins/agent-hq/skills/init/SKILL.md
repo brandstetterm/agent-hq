@@ -1,0 +1,91 @@
+---
+name: init
+description: Interactive setup of agent-hq for the current project — detects repos and stacks, asks the owner a few questions, writes .agent-hq/profile.toml and learnings.md, scaffolds the work root, merges permission prompts for external effects into .claude/settings.json, appends the CLAUDE.md block and checks the needed stack skills (offers /agent-hq:new-stack for stacks without one) and ends with hq.py doctor; --check only runs the doctor. Safe to re-run (never overwrites). Use when the owner types /agent-hq:init, sets up agent-hq in a new project, or a lead skill reports a missing profile.
+argument-hint: "[--refresh | --check]"
+---
+
+# agent-hq init
+
+Set up this project for the agent teams. The project root is the folder Claude was started in (`$PWD`). Never write
+into `${CLAUDE_PLUGIN_ROOT}`. **Re-run safety:** never overwrite an existing file; merge or skip and report what
+already existed. `--refresh` = re-detect repos and add missing `[[repos]]` blocks to an existing profile, nothing else.
+`--check` = only run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py doctor`, report its ✗ and ! lines with their fixes in
+the chat (≤ 10 lines) and stop; write nothing.
+
+## 1. Inspect (read only)
+- Existing setup: `.agent-hq/profile.toml`, `.agent-hq/learnings.md`, `.claude/settings.json`, `CLAUDE.md`. If a
+  profile exists, read it; ask only for values it lacks.
+- Python: `python3 --version` must be ≥ 3.9 (the scripts bundle their own TOML reader). If not, tell the owner and continue.
+- Repos: the project root itself if it is a git repo, plus git checkouts below it:
+  `find . -maxdepth 3 -name .git -not -path "*/node_modules/*" -not -path "./<worktree dir>/*"` (skip linked worktrees
+  whose `.git` is a file pointing into another repo's `worktrees/`). Per repo:
+  - base: `git -C <path> symbolic-ref --short refs/remotes/origin/HEAD` minus `origin/`; fallback
+    `git -C <path> branch --show-current`
+  - github: `owner/name` parsed from `git -C <path> remote get-url origin` (empty if not GitHub)
+  - stack (first match): `package.json` + `pnpm-lock.yaml` with a `next` dependency → `nextjs-pnpm`, without →
+    `node-pnpm`; `package.json` + `package-lock.json` → `node-npm`; `package.json` + `yarn.lock` → `node-yarn`;
+    `pyproject.toml` + `uv.lock` → `python-uv`, without `uv.lock` → `python-pip`; `go.mod` → `go`; `Cargo.toml` →
+    `rust`; `pom.xml` → `jvm-maven`; `build.gradle` / `build.gradle.kts` → `jvm-gradle`; `pubspec.yaml` → `flutter`;
+    else `other`
+  - rules: those of `CLAUDE.md`, `AGENTS.md`, `.claude/rules/*.md` that exist; docs: `README.md` if present
+  - key: short lowercase alias from the folder name (unique)
+- Owner default: `git config user.name`. Show the detected repos as a short table in the chat.
+
+## 2. One question card
+`AskUserQuestion` (no tool → the same as a numbered list in the chat), recommendation first, only missing values:
+1. **Owner name** — options: the git user name (recommended), "Other" for free text.
+2. **Chat language** — options: `en` (recommended unless the owner writes in another language), the language the owner
+   uses in this chat, "Other".
+3. **Work root** — options: `notes/work` (recommended), `.agent-hq/work`, "Other" (path relative to the project root).
+   Warn in the description if a choice lies inside a product repo (notes would land in product commits).
+4. Only if the chosen work root is not inside a git repo: **Version the work root with git?** — "Yes, git init
+   (recommended)" / "No" (→ `work.git = false`).
+Also ask for corrections to the repo table only if detection was ambiguous (fold into question 3's text otherwise).
+
+## 3. Write project files (skip any that exist)
+1. `.agent-hq/profile.toml` from `${CLAUDE_PLUGIN_ROOT}/templates/profile.toml`: fill `project.name` (folder name),
+   `owner`, `chat_language`, `work.root`, `work.git`, `github.org` (most common org of the repos, else remove the line),
+   leave `project.context` as a placeholder for the owner. Replace the commented `[[repos]]` example with one block per
+   detected repo. Set `ui_check.design_source = "figma"` only if the owner mentions a Figma source. With `--refresh` or
+   an existing profile: append only `[[repos]]` blocks whose `path` is missing.
+2. `.agent-hq/learnings.md` from `${CLAUDE_PLUGIN_ROOT}/templates/learnings.md`.
+3. Work root: `mkdir -p <work_root> && cp -Rn "${CLAUDE_PLUGIN_ROOT}/templates/work/." "<work_root>/"` (`-n` keeps
+   existing files). If approved: `git -C <work_root> init` and a first commit of the work root only.
+4. Permissions: merge `Bash(<cmd> *)` for every entry of `[external_effects].ask` into `permissions.ask` of
+   `.claude/settings.json` (create file/keys as needed, keep every other key and entry, no duplicates):
+   ```bash
+   python3 - .claude/settings.json "<cmd 1>" "<cmd 2>" <<'PY'
+   import json, os, sys
+   p = sys.argv[1]; os.makedirs(os.path.dirname(p), exist_ok=True)
+   d = json.load(open(p)) if os.path.exists(p) else {}
+   ask = d.setdefault("permissions", {}).setdefault("ask", [])
+   added = [r for r in (f"Bash({c} *)" for c in sys.argv[2:]) if r not in ask]
+   ask.extend(added)
+   open(p, "w").write(json.dumps(d, indent=2) + "\n"); print("added:", added)
+   PY
+   ```
+5. `CLAUDE.md` at the project root: if it does not contain `<!-- agent-hq:start -->`, append
+   `${CLAUDE_PLUGIN_ROOT}/templates/claude-md-snippet.md` (create the file if missing).
+6. Worktree dir: if the project root is a git repo and `worktree.dir` is not ignored there
+   (`git check-ignore -q <dir>`), tell the owner to add it to `.gitignore` (do not edit it unasked).
+
+## 4. Verify
+Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py profile` (bundled TOML reader, works without `tomllib`). An error means
+the profile is broken: fix it before the summary. It prints the resolved stack skill per repo. Then
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py desk` to confirm the work root is usable.
+
+## 5. Check stack skills
+Each repo's stack skill resolves as: `stack_skill` if set → built-in pack (`nextjs-pnpm`, `python-uv`) → none for
+`other` → project-local `stack-<stack>` in `.claude/skills/`. Then:
+- Built-in pack not installed → give the command, e.g. `claude plugin install stack-nextjs-pnpm@agent-hq --scope project`.
+- Detected stack without a resolvable skill (e.g. `go`, `node-npm`) → offer `/agent-hq:new-stack <stack> <repo-key>`
+  per stack (one line each); do not run it unasked. Until it exists the doctor reports ✗ for that repo.
+- Stack `other` → WPs there get no stack skill; the lead takes gates and worktree commands from
+  `.agent-hq/learnings.md`.
+Mention the optional `kb-vault@agent-hq` plugin for long-term knowledge once. Finally run
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py doctor` and keep its ✗ / ! lines for the summary.
+
+## 6. Summary (chat, ≤ 15 lines)
+Files created / skipped (already existed) / merged, repos with key, base, stack and stack skill, doctor ✗ / ! lines
+with fixes (missing plugins with install commands, `/agent-hq:new-stack` offers), open items for the owner (fill `project.context`, review `[external_effects]`, `.gitignore`). End with
+how to start: `/agent-hq:build-lead <task>` or `/agent-hq:office-lead <task>`.

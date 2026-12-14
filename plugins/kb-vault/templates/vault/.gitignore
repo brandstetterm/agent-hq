@@ -1,0 +1,19 @@
+# kb-vault: generated index and editor state stay local
+.index/
+.obsidian/workspace*.json
+.trash/
+.DS_Store
+# binaries stay local unless they were filed under Meta/Attachments on purpose
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.pdf
+*.log
+*.pid
+*.docx
+*.pptx
+export/
+exports/
+!Meta/Attachments/**

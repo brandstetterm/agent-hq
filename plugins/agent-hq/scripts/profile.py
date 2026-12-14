@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""profile.py — loader for the agent-hq project profile (`.agent-hq/profile.toml`).
+
+Discovery (CONVENTIONS §3): explicit path (`--profile`) → env `AGENT_HQ_PROFILE` → walk up from the
+start folder (default: cwd) looking for `.agent-hq/profile.toml`. Relative paths inside the profile are
+relative to the project root, i.e. the folder that contains `.agent-hq/`.
+
+Schema and defaults: CONVENTIONS §4. Required keys: project.name, project.owner, work.root.
+
+Stdlib only and Python ≥ 3.9: TOML is read with tomllib (3.11+), else tomli, else the bundled `_toml.py`.
+
+Import it by file path (the module name `profile` shadows a stdlib module):
+    spec = importlib.util.spec_from_file_location("agent_hq_profile", path_to_this_file)
+"""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Optional
+
+
+def _toml_loader():
+    """tomllib (Python ≥ 3.11) → tomli → the bundled `_toml.py` subset parser (Python 3.9/3.10)."""
+    try:
+        import tomllib  # type: ignore[import-not-found]
+        return tomllib.loads, "tomllib"
+    except ModuleNotFoundError:
+        pass
+    try:
+        import tomli  # type: ignore[import-not-found]
+        return tomli.loads, "tomli"
+    except ModuleNotFoundError:
+        pass
+    spec = importlib.util.spec_from_file_location("agent_hq_toml", Path(__file__).resolve().parent / "_toml.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    return mod.loads, "_toml"
+
+
+toml_loads, TOML_BACKEND = _toml_loader()
+
+PROFILE_DIR = ".agent-hq"
+PROFILE_FILE = "profile.toml"
+ENV_PROFILE = "AGENT_HQ_PROFILE"
+TEAMS = ("build", "office")
+STACK_OTHER = "other"
+# built-in stack packs of this marketplace: stack name -> skill name (spec: open stacks §1)
+BUILTIN_STACK_SKILLS = {
+    "nextjs-pnpm": "stack-nextjs-pnpm:nextjs-pnpm",
+    "python-uv": "stack-python-uv:python-uv",
+}
+STACK_NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SKILL_NAME_RE = re.compile(r"[A-Za-z0-9][\w.-]*(?::[A-Za-z0-9][\w.-]*)?")
+
+DEFAULTS: dict[str, Any] = {
+    "project": {"name": None, "context": "", "owner": None, "chat_language": "en", "pr_language": "en"},
+    "work": {"root": None, "git": True, "commit_paths_only": True},
+    "ids": {"build": "B", "office": "O"},
+    "github": {"org": ""},
+    "repos": [],
+    "worktree": {"dir": ".worktrees", "copy_files": []},
+    "devserver": {"protected_ports": [], "env": {}},
+    "ui_check": {"enabled": False, "design_source": "none"},
+    "review": {"max_rounds": 3, "contract_pairs": [], "pre_pr_round": False, "extra_gates": []},
+    "guardrails": {
+        "read_max_lines": 400,
+        "read_only_roles": ["researcher", "reviewer", "expert", "pr-reviewer", "governance-analyst", "Explore"],
+    },
+    "limits": {"max_parallel_agents": 4, "context_restart_pct": 60},
+    "external_effects": {
+        "ask": ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment",
+                "gh api -X POST", "gh api --method POST"],
+        "standing_approvals": [],
+    },
+    "models": {},
+    "kb": {"root": "", "atlas_dir": ""},
+}
+REPO_DEFAULTS: dict[str, Any] = {"github": "", "base": "main", "stack": "other", "stack_skill": "",
+                                  "rules": [], "docs": []}
+REQUIRED = (("project", "name"), ("project", "owner"), ("work", "root"))
+
+# Process-internal wording that must never reach a product repo (diffs, commit messages); topic IDs are added
+# from [ids]. Work-package numbers, decision / review IDs, ledger references and review-round wording.
+LEAK_WORDING = (
+    r"\bWP-?\d{2}\b",
+    r"\b[DR]-\d{3}\b",
+    r"\b[Ll]edger #",
+    r"\b[Dd]esign [Rr]ev \d",
+    r"\b[Rr]eview[- ]round\b",
+    r"\b[Dd]ecision[- ]round\b",
+)
+
+
+class ProfileError(Exception):
+    """The profile is missing, unreadable or invalid."""
+
+
+def _merge(base: Any, over: Any) -> Any:
+    if isinstance(base, dict) and isinstance(over, dict):
+        out = dict(base)
+        for k, v in over.items():
+            out[k] = _merge(base[k], v) if k in base else v
+        return out
+    return over
+
+
+def find_profile(explicit: Optional[str] = None, start: Optional[str] = None) -> Optional[Path]:
+    """Path of the profile per CONVENTIONS §3, or None. An explicit/env path that does not exist is an error."""
+    for given, label in ((explicit, "--profile"), (os.environ.get(ENV_PROFILE), ENV_PROFILE)):
+        if given:
+            p = Path(given).expanduser()
+            if not p.is_file():
+                raise ProfileError(f"{label} points to {p}, which is not a file")
+            return p.resolve()
+    here = Path(start or os.getcwd()).resolve()
+    for d in (here, *here.parents):
+        cand = d / PROFILE_DIR / PROFILE_FILE
+        if cand.is_file():
+            return cand
+    return None
+
+
+class Profile:
+    """Resolved profile: `data` holds every key of CONVENTIONS §4 with defaults filled in."""
+
+    def __init__(self, data: dict[str, Any], path: Optional[Path], project_root: Path):
+        self.data = data
+        self.path = path
+        self.project_root = project_root
+
+    # ------------------------------------------------------------ construction
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any], project_root: Path, path: Optional[Path] = None) -> "Profile":
+        data = _merge(copy.deepcopy(DEFAULTS), raw)
+        _validate(data)
+        data["repos"] = [_merge(copy.deepcopy(REPO_DEFAULTS), r) for r in data["repos"]]
+        return cls(data, path, project_root.resolve())
+
+    @classmethod
+    def load(cls, path: Path) -> "Profile":
+        path = Path(path).resolve()
+        try:
+            raw = toml_loads(path.read_text(encoding="utf-8"))
+        except OSError as e:
+            raise ProfileError(f"cannot read {path}: {e}") from e
+        except ValueError as e:  # tomllib/tomli/_toml decode errors are ValueErrors
+            raise ProfileError(f"{path}: invalid TOML: {e}") from e
+        # project root = folder containing `.agent-hq/`; a profile elsewhere (env/--profile) uses its own folder
+        root = path.parent.parent if path.parent.name == PROFILE_DIR else path.parent
+        try:
+            return cls.from_dict(raw, root, path)
+        except ProfileError as e:
+            raise ProfileError(f"{path}: {e}") from e
+
+    @classmethod
+    def discover(cls, explicit: Optional[str] = None, start: Optional[str] = None) -> Optional["Profile"]:
+        p = find_profile(explicit, start)
+        return cls.load(p) if p else None
+
+    @classmethod
+    def defaults(cls, work_root: Path) -> "Profile":
+        """Profile used when only `--root` is given and no profile exists (built-in defaults)."""
+        root = Path(work_root).resolve()
+        return cls.from_dict({"project": {"name": "unnamed", "owner": "the owner"}, "work": {"root": str(root)}},
+                             root)
+
+    # ------------------------------------------------------------ accessors
+
+    def get(self, section: str, key: str) -> Any:
+        return self.data[section][key]
+
+    @property
+    def name(self) -> str:
+        return self.data["project"]["name"]
+
+    @property
+    def owner(self) -> str:
+        return self.data["project"]["owner"]
+
+    @property
+    def work_root(self) -> Path:
+        return self.resolve_path(self.data["work"]["root"])
+
+    @property
+    def work_git(self) -> bool:
+        return bool(self.data["work"]["git"])
+
+    @property
+    def org(self) -> str:
+        return self.data["github"]["org"]
+
+    @property
+    def repos(self) -> list[dict[str, Any]]:
+        return self.data["repos"]
+
+    @property
+    def read_max_lines(self) -> int:
+        return int(self.data["guardrails"]["read_max_lines"])
+
+    @property
+    def read_only_roles(self) -> list[str]:
+        return list(self.data["guardrails"]["read_only_roles"])
+
+    @property
+    def external_effects(self) -> list[str]:
+        return list(self.data["external_effects"]["ask"])
+
+    def resolve_path(self, p: str) -> Path:
+        q = Path(p).expanduser()
+        return (q if q.is_absolute() else self.project_root / q).resolve()
+
+    def repo(self, key: str) -> Optional[dict[str, Any]]:
+        for r in self.repos:
+            if r["key"] == key:
+                return r
+        lowered = [r for r in self.repos if r["key"].lower() == key.lower()]
+        return lowered[0] if len(lowered) == 1 else None
+
+    def repo_path(self, key: str) -> Optional[Path]:
+        r = self.repo(key)
+        return self.resolve_path(r["path"]) if r else None
+
+    def repo_for_path(self, path: Path) -> Optional[dict[str, Any]]:
+        """The configured repo that contains `path` (deepest match), or None."""
+        path = Path(path).resolve()
+        best, depth = None, -1
+        for r in self.repos:
+            rp = self.resolve_path(r["path"])
+            if (path == rp or rp in path.parents) and len(rp.parts) > depth:
+                best, depth = r, len(rp.parts)
+        return best
+
+    def stack_skill(self, key_or_repo: Any) -> Optional[str]:
+        """Resolved stack skill name of a repo (key or repo dict), None for `other`."""
+        r = self.repo(key_or_repo) if isinstance(key_or_repo, str) else key_or_repo
+        if r is None:
+            raise ProfileError(f"unknown repo '{key_or_repo}'")
+        return resolve_stack_skill(r)["skill"]
+
+    def id_prefix(self, team: str) -> str:
+        if team not in TEAMS:
+            raise ProfileError(f"unknown team '{team}' (one of: {', '.join(TEAMS)})")
+        return self.data["ids"][team]
+
+    def id_prefixes(self) -> dict[str, str]:
+        return {t: self.data["ids"][t] for t in TEAMS}
+
+    def id_pattern(self, team: Optional[str] = None) -> str:
+        """Regex source for topic IDs (`B-014`) of one team or of all teams."""
+        prefixes = [self.id_prefix(team)] if team else list(self.id_prefixes().values())
+        return r"(?:" + "|".join(re.escape(p) for p in prefixes) + r")-\d{3,}"
+
+    def leak_regex(self) -> re.Pattern[str]:
+        """Pattern for process IDs and wording that must not appear in product repos."""
+        parts = [r"\b" + self.id_pattern() + r"\b", *LEAK_WORDING]
+        return re.compile("|".join(parts))
+
+    def to_json(self) -> dict[str, Any]:
+        out = copy.deepcopy(self.data)
+        for r in out["repos"]:
+            r["stack_skill"] = resolve_stack_skill(r)["skill"]
+        out["_resolved"] = {
+            "profile": str(self.path) if self.path else None,
+            "project_root": str(self.project_root),
+            "work_root": str(self.work_root),
+            "repos": {r["key"]: str(self.resolve_path(r["path"])) for r in self.repos},
+            "leak_regex": self.leak_regex().pattern,
+        }
+        return out
+
+    def dumps(self) -> str:
+        return json.dumps(self.to_json(), indent=2, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- stack skills
+
+def local_stack_skill(stack: str) -> str:
+    """Name of the project-local skill for a stack without a built-in pack: `stack-<name>`."""
+    return f"stack-{stack}"
+
+
+def resolve_stack_skill(repo: dict[str, Any]) -> dict[str, Any]:
+    """Which skill a WP in this repo loads (spec: open stacks §1). Returns
+    {"skill": name or None, "kind": "explicit" | "builtin" | "none" | "local", "stack": stack}.
+    Order: `stack_skill` if set → built-in pack → `other` (no skill) → project-local `stack-<name>`."""
+    stack = repo.get("stack") or STACK_OTHER
+    explicit = (repo.get("stack_skill") or "").strip()
+    if explicit:
+        return {"skill": explicit, "kind": "explicit", "stack": stack}
+    if stack in BUILTIN_STACK_SKILLS:
+        return {"skill": BUILTIN_STACK_SKILLS[stack], "kind": "builtin", "stack": stack}
+    if stack == STACK_OTHER:
+        return {"skill": None, "kind": "none", "stack": stack}
+    return {"skill": local_stack_skill(stack), "kind": "local", "stack": stack}
+
+
+def local_skill_file(project_root: Path, skill: str) -> Path:
+    """Where a project-local skill (no `plugin:` prefix) lives: `.claude/skills/<skill>/SKILL.md`."""
+    return Path(project_root) / ".claude" / "skills" / skill / "SKILL.md"
+
+
+# ---------------------------------------------------------------- validation
+
+def _type_name(t: Any) -> str:
+    return {str: "a string", bool: "true/false", int: "an integer", list: "a list", dict: "a table"}.get(t, str(t))
+
+
+def _validate(d: dict[str, Any]) -> None:
+    errors: list[str] = []
+    for sec, key in REQUIRED:
+        v = d.get(sec, {}).get(key) if isinstance(d.get(sec), dict) else None
+        if not isinstance(v, str) or not v.strip():
+            errors.append(f"missing required key [{sec}] {key}")
+    for sec, default in DEFAULTS.items():
+        if not isinstance(d.get(sec), type(default)):
+            errors.append(f"[{sec}] must be {_type_name(type(default))}")
+            continue
+        if isinstance(default, dict):
+            for key, dv in default.items():
+                if dv is None or key not in d[sec]:
+                    continue
+                v = d[sec][key]
+                want = type(dv)
+                ok = isinstance(v, want) and not (want is int and isinstance(v, bool))
+                if not ok:
+                    errors.append(f"[{sec}] {key} must be {_type_name(want)}")
+    if errors:
+        raise ProfileError("; ".join(errors))
+
+    for team in TEAMS:
+        if not re.fullmatch(r"[A-Z][A-Z0-9]{0,4}", d["ids"][team]):
+            errors.append(f"[ids] {team} must be 1-5 uppercase letters/digits starting with a letter")
+    if d["ids"]["build"] == d["ids"]["office"]:
+        errors.append("[ids] build and office need different prefixes")
+    if d["guardrails"]["read_max_lines"] <= 0:
+        errors.append("[guardrails] read_max_lines must be positive")
+    seen: set[str] = set()
+    for i, r in enumerate(d["repos"]):
+        label = f"[[repos]] #{i + 1}"
+        if not isinstance(r, dict):
+            errors.append(f"{label} must be a table")
+            continue
+        for key in ("key", "path"):
+            if not isinstance(r.get(key), str) or not r[key].strip():
+                errors.append(f"{label}: missing required key {key}")
+        k = r.get("key")
+        if isinstance(k, str):
+            if k in seen:
+                errors.append(f"{label}: duplicate key '{k}'")
+            seen.add(k)
+            label = f"[[repos]] {k}"
+        if "stack" in r and (not isinstance(r["stack"], str) or not STACK_NAME_RE.fullmatch(r["stack"])):
+            errors.append(f"{label}: stack must be a lowercase kebab-case name (e.g. go, jvm-gradle) or other")
+        sk = r.get("stack_skill")
+        if sk is not None and (not isinstance(sk, str) or (sk and not SKILL_NAME_RE.fullmatch(sk))):
+            errors.append(f"{label}: stack_skill must be a skill name like stack-go or my-plugin:go")
+        for key in ("rules", "docs"):
+            if key in r and not isinstance(r[key], list):
+                errors.append(f"{label}: {key} must be a list")
+        gh = r.get("github")
+        if gh and (not isinstance(gh, str) or not re.fullmatch(r"[\w.-]+/[\w.-]+", gh)):
+            errors.append(f"{label}: github must look like owner/repo")
+    if errors:
+        raise ProfileError("; ".join(errors))
+
+
+def load(explicit: Optional[str] = None, start: Optional[str] = None) -> Profile:
+    """Discover and load; raises ProfileError when none is found."""
+    p = Profile.discover(explicit, start)
+    if p is None:
+        raise ProfileError(f"no {PROFILE_DIR}/{PROFILE_FILE} found from {start or os.getcwd()} upwards "
+                           f"(run the agent-hq init skill, or pass --profile / set {ENV_PROFILE})")
+    return p

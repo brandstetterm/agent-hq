@@ -1,0 +1,21 @@
+{
+  "name": "kb-vault",
+  "version": "0.1.0",
+  "description": "Optional long-term knowledge base for agent-hq: Markdown zones, a feature atlas with evidence and invariants, lookups and stale tracking.",
+  "keywords": [
+    "agent-hq",
+    "knowledge-base",
+    "obsidian",
+    "feature-atlas"
+  ],
+  "dependencies": [
+    "agent-hq"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Manuel Brandstetter",
+    "url": "https://github.com/brandstetterm"
+  },
+  "homepage": "https://github.com/brandstetterm/agent-hq",
+  "repository": "https://github.com/brandstetterm/agent-hq"
+}

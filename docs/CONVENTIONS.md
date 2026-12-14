@@ -1,0 +1,207 @@
+# agent-hq — build conventions (source of truth for all plugin files)
+
+Every file in this repo follows these rules. If a rule here and a source file disagree, this file wins.
+
+## 1. Language and tone
+- All plugin text is **English**: prompts, descriptions, templates, script output, column names, comments.
+- The lead talks to the owner in the profile's `chat_language` (e.g. `de`). Artifacts written for GitHub
+  (PR text, issues, review comments) use `pr_language` (default `en`).
+- No names of projects, products, people, organizations, libraries specific to one project, ticket numbers or
+  internal IDs from the project a learning came from. State the general rule, without the incident reference.
+  Placeholders in examples: `Acme`, `web`, `api`, `B-014`.
+- Say "the owner" (the human product owner). In prompts the lead may refer to them by `owner` from the profile.
+
+## 2. Repository layout
+```
+agent-hq/                                  marketplace repo
+  .claude-plugin/marketplace.json
+  docs/CONVENTIONS.md  docs/{tutorial,how-to,reference,explanation}/  docs/visuals.html  docs/team.html
+  plugins/
+    agent-hq/                              core plugin (name: agent-hq)
+      .claude-plugin/plugin.json
+      process/process.md                   the loop (build + office), review rules, gates principle
+      process/contracts/lead.md  member.md
+      templates/topic/*.md                 research, design, work-package, ledger, decision-round, expert-panel, review-note
+      templates/work/**                    skeleton copied by init into work_root
+      templates/profile.toml               profile template copied by init
+      templates/claude-md-snippet.md       block init appends to the project's CLAUDE.md
+      templates/stack-pack/SKILL.md  plugin.json   stack-skill template (new-stack drafts from it; pack promotion)
+      skills/build-lead/SKILL.md
+      skills/office-lead/SKILL.md
+      skills/retro/SKILL.md
+      skills/init/SKILL.md
+      skills/new-stack/SKILL.md            drafts a project-local stack skill .claude/skills/stack-<name>/
+      agents/<role>.md                     11 roles (see §6)
+      scripts/hq.py  scripts/profile.py  scripts/test_*.py
+      hooks/hooks.json  hooks/guard.py  hooks/test_guard.py
+    stack-nextjs-pnpm/                     plugin (name: stack-nextjs-pnpm), depends on agent-hq
+      skills/nextjs-pnpm/SKILL.md (+ references/*.md)
+      hooks/hooks.json hooks/guard_nextjs.py hooks/test_guard_nextjs.py
+    stack-python-uv/                       plugin (name: stack-python-uv), depends on agent-hq
+      skills/python-uv/SKILL.md (+ references/*.md)
+    kb-vault/                              plugin (name: kb-vault), depends on agent-hq
+      skills/kb-vault/SKILL.md  references/*.md
+      scripts/atlas.py (incl. index, init)  scripts/_toml.py  scripts/test_atlas.py
+      templates/vault/**  CARD_SPEC.md
+```
+
+## 3. Paths and variables
+- Plugin files are read-only at runtime (install cache, replaced on update). Never write into them.
+- In skill and agent Markdown, reference plugin files as `${CLAUDE_PLUGIN_ROOT}/…`
+  (e.g. `${CLAUDE_PLUGIN_ROOT}/process/process.md`, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py …`).
+  Claude Code substitutes it in skill/agent bodies and hook commands. It is NOT set as an env var in Bash.
+- Cross-plugin references (a stack skill or kb-vault script from a core prompt) go by **skill name**, never by path:
+  `agent-hq:…`, `stack-nextjs-pnpm:nextjs-pnpm`, `stack-python-uv:python-uv`, `kb-vault:kb-vault`.
+- Project-side files:
+  - `.agent-hq/profile.toml` at the project root (the folder Claude is started in) — machine-readable profile.
+  - `.agent-hq/learnings.md` — project-specific rules the retro adds (free Markdown, one bullet per rule).
+  - `work_root` (from the profile) — the notes folder.
+- Scripts find the profile by: `--profile PATH` → env `AGENT_HQ_PROFILE` → walk up from cwd looking for
+  `.agent-hq/profile.toml`. Relative paths in the profile are relative to the folder that contains `.agent-hq/`.
+- Plugin `userConfig` is NOT used (its values are stored per user, not per project). All config is in the profile.
+
+## 4. Profile (`.agent-hq/profile.toml`) — schema
+Scripts must run on Python ≥ 3.9 (macOS system python): they read it with `tomllib`, else `tomli`, else the bundled `scripts/_toml.py`. Keys (all optional unless marked):
+```toml
+[project]
+name = "Example"                 # required
+context = "Internal web app, ~10k users"   # one line, used in reviewer/pr-reviewer briefs
+owner = "Alex"                   # required: how the lead addresses the product owner
+chat_language = "en"             # language of chat messages and question cards
+pr_language = "en"               # language of PR text, issues, review comments
+
+[work]
+root = "notes/work"              # required: work_root, relative to the project root
+git = true                       # commit work_root after each stop (only if it is inside a git repo)
+commit_paths_only = true         # commit only paths the session touched (no `git add -A`)
+
+[ids]
+build = "B"                      # topic prefix build team -> B-001
+office = "O"                     # topic prefix office team -> O-001
+
+[github]
+org = "example-org"
+
+[[repos]]
+key = "web"                      # short alias used in briefs and `hq.py metrics --pr web#123`
+path = "web"                     # checkout path relative to project root
+github = "example-org/web"
+base = "main"                    # default base branch for new work
+stack = "nextjs-pnpm"            # any lowercase kebab-case name, or other (see §7 for the skill it loads)
+stack_skill = ""                 # optional: exact skill to load, e.g. "stack-go" or "my-plugin:go"
+rules = ["CLAUDE.md", ".claude/rules/*.md"]   # files the implementer/reviewer must read
+docs = []                        # entry docs for researchers
+
+[worktree]
+dir = ".worktrees"               # relative to project root; worktree = <dir>/<ID>-wp<NN>
+copy_files = [".env.local"]
+
+[devserver]
+protected_ports = [3000]         # the owner's own servers: never touch
+env = {}                         # extra env for agent-started dev servers (per repo key: [devserver.env.web])
+
+[ui_check]
+enabled = true
+design_source = "figma"          # figma | none
+
+[review]
+max_rounds = 3
+pre_pr_round = false             # run the stack skill's "Pre-PR review round" before the first push
+extra_gates = []                 # e.g. ["uv run poe complexity"] run by the lead with the gates
+contract_pairs = []              # e.g. ["web:types/api.ts <-> api:app/schemas.py"]
+
+[guardrails]
+read_max_lines = 400
+read_only_roles = ["researcher", "reviewer", "expert", "pr-reviewer", "governance-analyst", "Explore"]
+
+[limits]
+max_parallel_agents = 4
+context_restart_pct = 60
+
+[external_effects]               # actions that always need the owner's explicit yes
+ask = ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment", "gh api -X POST", "gh api --method POST"]
+standing_approvals = ["push own draft PR branch", "fix pushes to own draft PRs", "CI rerun", "archive after merge"]
+
+[models]                         # optional per-role overrides, alias or full id
+# reviewer = "opus"
+
+[kb]                             # only used when the kb-vault plugin is installed
+root = "notes"                   # vault root (work.root usually sits inside it)
+atlas_dir = "Product/Feature Atlas"
+```
+
+## 5. Work root layout (scaffolded by init from `templates/work/`)
+```
+<work_root>/
+  README.md                 zone rules
+  Desk.md                   generated by hq.py desk: what waits on the owner
+  me/tasks.md               owner's inbox (sections: Build, Office, Taken over)
+  build/  office/
+    board.md                columns: Backlog, Research, Decision, Design, Ready, In Progress, Review, Done
+    resume.md               ≤ 30 lines, start point for fresh sessions
+    timelog.md              balance table (one row per finished topic)
+    inbox/  topics/<ID>-<slug>/  archive/
+  .gitignore                screenshots, pdf, export/, logs, *.pid
+```
+Board: one `## <Column>` heading per column. Team `timelog.md` table header: `| Date | ID | Phase | Result |`.
+Board line format: `- [<ID>] <slug> — <short text> (<PR url optional>)`.
+Links are plain Markdown links, never `[[wiki links]]`.
+
+## 6. Agents (core, 11 roles)
+Names: `researcher, expert, reviewer, archivist, pr-shepherd, issue-writer, pr-reviewer, governance-analyst,
+implementer, test-writer, ui-verifier`. In prompts they are spawned as `subagent_type: "agent-hq:<role>"`.
+Frontmatter allowed in plugin agents: `name, description, model, effort, tools, disallowedTools, skills, color,
+maxTurns`. Do NOT use `permissionMode`, `hooks`, `mcpServers` (ignored in plugins). Models as aliases
+(`opus`, `sonnet`, `haiku`). Every agent body starts by reading
+`${CLAUDE_PLUGIN_ROOT}/process/contracts/member.md` and its brief.
+Stack knowledge is never in an agent body: implementer, test-writer, reviewer, ui-verifier, pr-shepherd and
+archivist load the stack skill named in their brief. The lead takes it from `hq.py profile` (the resolved
+`stack_skill` of the repo the WP touches, §7). Prompts never list the built-in packs as the only options.
+
+## 7. Stack skills — resolution and shape
+`repos[].stack` is any lowercase kebab-case name (`go`, `jvm-gradle`, `node-npm`) or `other`. The skill a repo's WPs
+load is resolved in `profile.py` (used by `hq.py profile` and `hq.py doctor`):
+1. `repos[].stack_skill` if set (exact skill name, e.g. `stack-go` or `my-plugin:go`)
+2. built-in packs: `nextjs-pnpm` → `stack-nextjs-pnpm:nextjs-pnpm`, `python-uv` → `stack-python-uv:python-uv`
+3. `other` → no stack skill (gates and commands live in `.agent-hq/learnings.md`)
+4. any other name `<n>` → project-local skill `stack-<n>` at `.claude/skills/stack-<n>/SKILL.md`
+   (drafted by `/agent-hq:new-stack <n> [repo-key]`)
+
+Every stack skill (pack or project-local) has these `##` sections in this order, so agents can say "read section
+Gates": `Coding conventions`, `Testing`, `Gates` (scoped per-WP gates, after-merge gates, handoff gates, forbidden
+commands), `Worktree` (create, install, remove), `Dev server` (start with PID, stop only own PID, cache cleanup),
+`Pre-PR review round` (optional), `Known pitfalls`. A section that does not apply says so in one line.
+Template: `plugins/agent-hq/templates/stack-pack/SKILL.md` (with guidance comments) and
+`templates/stack-pack/plugin.json` (for promoting a project skill into a marketplace pack
+`plugins/stack-<n>/skills/<n>/`, then `stack_skill = "stack-<n>:<n>"`).
+
+## 8. hq.py CLI (core) — the contract other files may call
+```
+hq.py [--profile P] [--root WORK_ROOT] board   <team> <ID> <column> [--line TEXT] [--slug SLUG]
+hq.py ... next-id <team>                                   prints next free ID, e.g. B-014
+hq.py ... log     <team> <ID> TEXT [--stage S] [--blockers N] [--minutes M] [--sid UUID]
+hq.py ... summary <team> <ID> PHASE RESULT
+hq.py ... resume  <team>
+hq.py ... desk
+hq.py ... metrics <team> <ID> [--pr KEY#N | owner/repo#N] [--write]
+hq.py ... commit  <message> [paths...]                     commits work_root (only if work.git); only given/changed-by-session paths
+hq.py ... idcheck <repo-path> <base>                       scans diff + commit messages for leaked IDs; exit 1 on hit
+hq.py ... profile [--json]                                 prints the resolved profile (for prompts), incl. the
+                                                           resolved stack skill per repo (`--json`: repos[].stack_skill)
+hq.py ... doctor                                           setup check, one line each ✓ ok / ! warning / ✗ error;
+                                                           exit 1 if any ✗ (profile, work root, repos, stack skills,
+                                                           gh, git user, worktree dir ignored)
+```
+Stages for `--stage`: `gates, reviewer, panel, ui-verifier, bot, owner, post-merge`.
+Teams: `build`, `office`. Columns match case-insensitively by prefix.
+Log lines are written as `- YYYY-MM-DD HH:MM <ID> [stage=<s> blockers=<n> min=<m>] text` — metrics parse the
+bracket tags, never free text.
+
+## 9. Hooks
+Hook scripts are Python 3 stdlib, read the hook JSON from stdin, and answer per the Claude Code hook protocol
+(exit 0 = allow; PreToolUse deny via JSON `{"hookSpecificOutput":{"hookEventName":"PreToolUse",
+"permissionDecision":"deny","permissionDecisionReason":"…"}}`). Overrides by env var with prefix `AGENT_HQ_`
+(e.g. `AGENT_HQ_ALLOW_FULL_READ=1`). Each guard has a unit test file that feeds sample JSON.
+
+## 10. Versioning
+All plugins start at `version: "0.1.0"`. Repo `CHANGELOG.md` lists changes per plugin.

@@ -1,0 +1,72 @@
+# agent-hq project profile — read by hq.py, hooks and the lead skills.
+# Written by /agent-hq:init; safe to edit by hand. Relative paths are relative to the folder that contains .agent-hq/.
+# Values in <angle brackets> are filled by init.
+
+[project]
+name = "<project name>"          # required
+context = "<one line: what the product is, users, criticality>"   # used in reviewer/pr-reviewer briefs
+owner = "<owner name>"           # required: how the lead addresses the product owner
+chat_language = "en"             # language of chat messages and question cards
+pr_language = "en"               # language of PR text, issues, review comments
+
+[work]
+root = "<work root>"             # required: work_root, relative to the project root
+git = true                       # commit work_root after each stop (only if it is inside a git repo)
+commit_paths_only = true         # commit only paths the session touched (no `git add -A`)
+
+[ids]
+build = "B"                      # topic prefix build team -> B-001
+office = "O"                     # topic prefix office team -> O-001
+
+[github]
+org = "<github org>"
+
+# One [[repos]] block per repository (init writes them from the detected git checkouts).
+# [[repos]]
+# key = "web"                    # short alias used in briefs and `hq.py metrics --pr web#123`
+# path = "web"                   # checkout path relative to project root
+# github = "example-org/web"
+# base = "main"                  # default base branch for new work
+# stack = "nextjs-pnpm"          # any kebab-case name: nextjs-pnpm and python-uv have built-in packs; other names
+#                                # (go, jvm-gradle, …) load the project skill stack-<name> (/agent-hq:new-stack);
+#                                # other = no stack skill (gates go into .agent-hq/learnings.md)
+# stack_skill = "my-plugin:go"   # optional: exact skill to load instead (e.g. a marketplace pack)
+# rules = ["CLAUDE.md", ".claude/rules/*.md"]   # files the implementer/reviewer must read
+# docs = []                      # entry docs for researchers
+
+[worktree]
+dir = ".worktrees"               # relative to project root; worktree = <dir>/<ID>-wp<NN>
+copy_files = [".env.local"]      # copied from the main checkout into new worktrees when present
+
+[devserver]
+protected_ports = [3000]         # the owner's own servers: agents never touch them
+env = {}                         # extra env for agent-started dev servers; per repo: [devserver.env.<key>]
+
+[ui_check]
+enabled = true                   # run ui-verifier for visible UI changes
+design_source = "none"           # figma | none
+
+[review]
+max_rounds = 3                   # review / bot rounds before the rest goes to the owner
+pre_pr_round = false             # run the stack skill's "Pre-PR review round" before the first push
+extra_gates = []                 # extra commands the lead runs with the gates, e.g. ["uv run poe complexity"]
+contract_pairs = []              # e.g. ["web:types/api.ts <-> api:app/schemas.py"]
+
+[guardrails]
+read_max_lines = 400             # read brake for read-only roles
+read_only_roles = ["researcher", "reviewer", "expert", "pr-reviewer", "governance-analyst", "Explore"]
+
+[limits]
+max_parallel_agents = 4
+context_restart_pct = 60         # lead restarts from resume.md at about this context use
+
+[external_effects]               # actions that always need the owner's explicit yes
+ask = ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment", "gh api -X POST", "gh api --method POST"]
+standing_approvals = ["push own draft PR branch", "fix pushes to own draft PRs", "CI rerun", "archive after merge"]
+
+[models]                         # optional per-role overrides, alias or full id
+# reviewer = "opus"
+
+[kb]                             # only used when the kb-vault plugin is installed
+# root = "notes"                 # vault root (work.root usually sits inside it)
+# atlas_dir = "Product/Feature Atlas"

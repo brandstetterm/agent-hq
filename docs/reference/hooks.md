@@ -1,0 +1,74 @@
+# Hooks reference
+
+Each guardrail hook rule: what it blocks, when it applies, the gist of its deny message and its override. Back to the
+[README](../../README.md).
+
+## How the guards work
+
+- Both guards are `PreToolUse` command hooks written in Python 3 standard library. They read the hook JSON on stdin
+  and either stay silent (allow) or print a deny decision. The deny reason starts with `agent-hq guard:` or
+  `stack-nextjs-pnpm guard:` and tells the agent what to do instead.
+- They apply to the main session and to every subagent, in every project where the plugin is enabled.
+- **Only commands count, not text.** A rule matches a word only in command position: at the start of a command or
+  after `;`, `&&`, `||`, `|`, `$(` or a backtick, after leading `VAR=value` assignments and wrappers such as `sudo`,
+  `env`, `nohup`, `xargs`. Quoted strings and heredoc bodies are ignored, so a commit message may mention `pkill` or
+  `--no-verify`.
+- **Fail open.** Malformed input or an internal error never blocks a tool call.
+- **Overrides** are env variables with the prefix `AGENT_HQ_`. Set them in the session environment or write
+  `AGENT_HQ_…=1` into the command itself. Use them only when you, the owner, explicitly want the blocked action; the
+  agents are told never to set them on their own.
+
+## Core guard (`agent-hq`, `hooks/guard.py`)
+
+Matcher: `Bash|Read`.
+
+| Rule | Blocks | Applies | Deny message (gist) | Override |
+|------|--------|---------|---------------------|----------|
+| (a) hook bypass | `git commit --no-verify`, `git commit -n`, `git push --no-verify` | always | Do not bypass git hooks; fix what the hook reports (reinstall dependencies, format your own files) and commit again | none |
+| (a) merge | `gh pr merge` | always | Merging is the owner's decision; report the PR as ready for their review | none |
+| (a) ready | `gh pr ready` (`gh pr ready --undo` passes) | always | PRs stay draft until the owner releases them; report the link and state | none |
+| (b) broad kills | `pkill`, `killall` | always | It also kills processes you did not start, such as the owner's dev server; `kill <pid>` with the PID you recorded | none |
+| (b) client PIDs | `lsof -t…` (`-t`, `-ti`, `-ti:3000` …) without `-sTCP:LISTEN` | always | Without `-sTCP:LISTEN` it also returns clients such as browsers; use `lsof -ti tcp:<port> -sTCP:LISTEN` | none |
+| (c) read brake | `Read` of a text file longer than `[guardrails] read_max_lines` without `offset`/`limit`; `cat <file>` of such a file without a pipe or redirect | only with a profile, and only inside a subagent whose type is in `[guardrails] read_only_roles` (as `role` or `plugin:role`) | The file stays in context for every later turn; Grep first, then Read with offset/limit (or `sed -n`, `head`), or ask an `Explore` subagent | `AGENT_HQ_ALLOW_FULL_READ=1` |
+| (d) bot-round cap | `git push` (also `git -C <dir> push`, `cd <dir> && git push`) when `git config branch.<branch>.botRound` is above `[review] max_rounds` | always; the cap is 3 without a profile | The branch is past the bot-review round cap; stop fixing bot findings and report what is left to the owner | `AGENT_HQ_ALLOW_BOT_ROUND=1` |
+
+Notes:
+
+- **Read brake exemptions:** images, PDFs, SVGs and notebooks are never braked. The main session (the lead) is never
+  braked; it has no agent type. Default roles: `researcher`, `reviewer`, `expert`, `pr-reviewer`,
+  `governance-analyst`, `Explore`. Add your own read-only roles to the list (see [Add a role](../how-to/add-a-role.md)).
+- **Bot-round counter:** the `pr-shepherd` sets `git config branch.<branch>.botRound <n>` before the fix push of
+  round n. To allow more rounds for one branch after you agreed, either push with the override or reset the counter
+  (`git config --unset branch.<branch>.botRound`).
+- **Invalid profile:** the guard ignores it (with a note on stderr) and applies only (a), (b) and (d) with the
+  default cap.
+
+## Stack guard (`stack-nextjs-pnpm`, `hooks/guard_nextjs.py`)
+
+Matcher: `Bash`. Installed with the `stack-nextjs-pnpm` plugin.
+
+| Blocks | Deny message (gist) | Override |
+|--------|---------------------|----------|
+| `pnpm test`, `pnpm coverage` (also `pnpm run …`, `npm …`, `yarn …`) without a path or filter | Runs the full suite; run `pnpm exec vitest related --run <changed source files>` plus `pnpm exec vitest run <test files you changed>`; for coverage add `--coverage --coverage.include=<source files>` | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| The same scripts on a whole test directory (`.`, `src`, `app`, `tests`, `test`, `__tests__`, `tests/unit`, `tests/unit/<area>`, `tests/integration[/<area>]`, `tests/e2e`) | Runs a whole test directory; scope it to your files | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| `vitest`, `vitest run` without file arguments (bare, via `pnpm exec`, `pnpm`, `pnpm dlx`, `npx`, `bunx`), or on one of the directories above | Runs the full suite or a whole directory; scope it | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| `pnpm format` (any package manager) | Repo-wide formatting rewrites files you did not touch; `pnpm exec prettier --write <files>` | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| `prettier --write .` | Same | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+
+Allowed: `pnpm exec vitest related --run <files>`, `pnpm exec vitest run <test files>`, `prettier --write <files>`.
+
+**Scope:** the guard acts only when the folder the command runs in (the hook's working directory, adjusted by a
+leading `cd <dir> &&` or `pnpm -C <dir>`) lies inside a `[[repos]]` entry with `stack = "nextjs-pnpm"`. Without a
+profile it acts when that folder, or a parent up to the git root, has a `pnpm-lock.yaml`. In other repos of the same
+project nothing is blocked.
+
+## Settings that are not hooks
+
+`/agent-hq:init` also merges `Bash(<cmd> *)` for every entry of `[external_effects] ask` into `permissions.ask` of the
+project's `.claude/settings.json`. That is a permission prompt, not a hook: Claude Code asks you before such a command
+runs, in every session of the project. See [Customize for a project](../how-to/customize-for-a-project.md).
+
+## Writing your own guard
+
+A stack pack can ship its own guard the same way `stack-nextjs-pnpm` does. Recipe:
+[Add a stack → Optional: a guard hook](../how-to/add-a-stack.md#optional-a-guard-hook).
