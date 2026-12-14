@@ -1,0 +1,21 @@
+{
+  "name": "stack-typescript",
+  "version": "0.3.0",
+  "description": "Base stack skill for agent-hq roles in TypeScript repos (pnpm/npm/yarn/bun, Vitest/Jest, ESLint/Biome): strong-typing rules, scoped gates with tsc, and a hook that keeps test and format runs scoped.",
+  "keywords": [
+    "agent-hq",
+    "typescript",
+    "vitest",
+    "jest"
+  ],
+  "dependencies": [
+    "agent-hq"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Manuel Brandstetter",
+    "url": "https://github.com/brandstetterm"
+  },
+  "homepage": "https://github.com/brandstetterm/agent-hq",
+  "repository": "https://github.com/brandstetterm/agent-hq"
+}

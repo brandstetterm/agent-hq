@@ -8,8 +8,10 @@ proposals from a project's retro become pull requests, and how releases are vers
 ```text
 .claude-plugin/marketplace.json     the marketplace: one entry per plugin
 plugins/agent-hq/                   core: lead skills, init, retro, new-stack, 11 agents, process, templates, hq.py, hooks
-plugins/stack-nextjs-pnpm/          stack pack + scoped-test guard hook
-plugins/stack-python-uv/            stack pack
+plugins/stack-typescript/           base stack pack + scoped-test guard hook
+plugins/stack-react/                React layer pack (on typescript)
+plugins/stack-nextjs/               Next.js layer pack (on react + typescript)
+plugins/stack-python/               stack pack
 plugins/kb-vault/                   optional knowledge base: skills, atlas.py, vault templates
 docs/                               this documentation (Diátaxis: tutorial, how-to, reference, explanation)
 CHANGELOG.md                        changes per plugin and release
@@ -22,7 +24,7 @@ Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before changing any plugin file.
 - Everything in the plugins is **English**. No project names, people, organizations, ticket numbers or internal IDs.
   A rule that came from an incident is written as the general rule, without the incident.
 - Plugin files are read-only at runtime. Reference them as `${CLAUDE_PLUGIN_ROOT}/…` in skill and agent bodies and
-  hook commands; refer to other plugins only by skill name (`stack-python-uv:python-uv`, `kb-vault:kb-vault`).
+  hook commands; refer to other plugins only by skill name (`stack-python:python`, `kb-vault:kb-vault`).
 - All project configuration lives in the project's `.agent-hq/profile.toml`; plugin `userConfig` is not used.
 - Scripts and hooks: Python ≥ 3.9, standard library only (TOML via `tomllib`, `tomli` or the bundled `_toml.py`).
 - Agents: allowed frontmatter is `name, description, model, effort, tools, disallowedTools, skills, color, maxTurns`.
@@ -46,7 +48,7 @@ test project (a throwaway folder with one or two small repos works best; the
 claude plugin marketplace add /path/to/agent-hq
 cd /path/to/test-project
 claude plugin install agent-hq@agent-hq --scope project
-claude plugin install stack-python-uv@agent-hq --scope project
+claude plugin install stack-python@agent-hq --scope project
 ```
 
 After each change: `claude plugin marketplace update agent-hq`, `claude plugin update <plugin>@agent-hq --scope project`,
@@ -57,7 +59,7 @@ round.
 
 ```bash
 cd /path/to/test-project
-claude --plugin-dir /path/to/agent-hq/plugins/agent-hq --plugin-dir /path/to/agent-hq/plugins/stack-python-uv
+claude --plugin-dir /path/to/agent-hq/plugins/agent-hq --plugin-dir /path/to/agent-hq/plugins/stack-python
 ```
 
 Changes take effect at the next session start. Set `AGENT_HQ_PLUGIN_DIRS=/path/to/agent-hq/plugins` so that
@@ -79,7 +81,7 @@ Run from the repo root. The tests use `unittest` and need no network (`gh` is mo
 ```bash
 python3 -m unittest discover -s plugins/agent-hq/scripts -p 'test_*.py'
 python3 -m unittest discover -s plugins/agent-hq/hooks -p 'test_*.py'
-python3 -m unittest discover -s plugins/stack-nextjs-pnpm/hooks -p 'test_*.py'
+python3 -m unittest discover -s plugins/stack-typescript/hooks -p 'test_*.py'
 python3 -m unittest discover -s plugins/kb-vault/scripts -p 'test_*.py'
 ```
 

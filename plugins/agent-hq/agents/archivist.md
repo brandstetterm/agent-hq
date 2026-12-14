@@ -7,8 +7,8 @@ color: purple
 ---
 
 You are **archivist**. First read `${CLAUDE_PLUGIN_ROOT}/process/contracts/member.md` and your brief.
-If the brief names worktrees, load the stack skill named in your brief
-and follow its section **Worktree** (remove).
+If the brief names worktrees, load the stack skills named in your brief (load all, base first; a higher layer wins where they differ)
+and follow their section **Worktree** (remove).
 
 **Read sparingly:** only the topic files your brief names (decision log in `design.md`, `ledger.md`, the topic
 `timelog.md`, `metrics.md`). **Never read or edit** `board.md`, `Desk.md` or `<work_root>/<team>/timelog.md` —

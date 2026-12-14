@@ -85,11 +85,13 @@ In `greeter/`:
 ```bash
 claude plugin marketplace add brandstetterm/agent-hq
 claude plugin install agent-hq@agent-hq --scope project
-claude plugin install stack-python-uv@agent-hq --scope project
+claude plugin install stack-python@agent-hq --scope project
 ```
 
 `--scope project` records the plugins in `greeter/.claude/settings.json`, so they are active only in this project.
-`stack-python-uv` is the stack pack for repos like `api/`: it tells the team how to test, gate and run a uv project.
+`stack-python` is the stack pack for repos like `api/`: it tells the team how to test, gate and run a Python project
+(here with uv; pip and Poetry work too). A TypeScript repo would get `stack-typescript`, plus the `stack-react` and
+`stack-nextjs` layers for a React or Next.js app.
 
 ## 3. Run init
 
@@ -103,9 +105,9 @@ The lead inspects the folder and shows what it found:
 
 ```text
 Detected repos
-| key | path | base | github             | stack     |
-|-----|------|------|--------------------|-----------|
-| api | api  | main | <you>/greeter-api  | python-uv |
+| key | path | base | github             | stack  |
+|-----|------|------|--------------------|--------|
+| api | api  | main | <you>/greeter-api  | python |
 ```
 
 Then it asks one question card. Pick the recommendations:
@@ -149,7 +151,7 @@ This runs `hq.py doctor`:
 ✓ work root /home/you/greeter/notes/work
 ✓ work root /home/you/greeter/notes/work is its own git repository
 ✓ repo api: /home/you/greeter/api (base main)
-✓ repo api: stack python-uv → stack-python-uv:python-uv (plugin stack-python-uv installed)
+✓ repo api: stack python → stack-python:python (plugin stack-python installed)
 ✓ gh CLI authenticated
 ✓ git user configured
 ✓ worktree dir /home/you/greeter/.worktrees: project root is not a git repo, nothing to ignore
@@ -168,7 +170,7 @@ round. Tests, gates and review still run.
 ```
 
 ```text
-lead  B-001 created (fast lane). One work package in api, stack skill stack-python-uv:python-uv.
+lead  B-001 created (fast lane). One work package in api, stack skills stack-python:python.
       Worktree .worktrees/B-001-wp01 on fix/greet-typo from main.
       test-writer: 1 failing test (default greeting is "Hello, world!").
       implementer: green, 1 commit.

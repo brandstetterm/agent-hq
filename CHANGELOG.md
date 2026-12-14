@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 — 2026-12-14
+Layered stack packs: a repo may have several stacks, and the built-in packs split into a base and layers.
+- Marketplace: new packs `stack-typescript` (base for any TypeScript repo), `stack-react` (React UI layer, any
+  bundler; needs typescript), `stack-nextjs` (Next.js layer; needs react + typescript) and `stack-python` (pip, Poetry
+  or uv). They replace `stack-nextjs-pnpm` and `stack-python-uv`, which are removed.
+- agent-hq: `repos[].stack` accepts a name or a list (`stack = ["typescript", "my-layer"]`); `repos[].stack_skill`
+  likewise (explicit skill names, override). Built-ins: `typescript`, `react`, `nextjs`, `python`. Layering:
+  `nextjs` implies react + typescript, `react` implies typescript; `profile.py` expands, dedupes and orders the skills
+  base → top. `other` cannot be combined with other stacks.
+- agent-hq: legacy stack names keep working for one minor version: `nextjs-pnpm` → `nextjs` (typescript, react,
+  nextjs), `python-uv` → `python`. `hq.py doctor` warns (!) with the replacement; the aliases go in 0.4.0.
+- agent-hq: `hq.py profile` shows all resolved skills per repo (`skills a, b, c`, base first). `--json` adds
+  `repos[].stack_skills` (list) and `repos[].stacks` (expanded names); `repos[].stack_skill` is now the top layer
+  only, kept for 0.2 callers. `hq.py doctor` checks every resolved skill, one line each.
+- agent-hq: process, contracts, lead skills, agents and the WP template say "the stack skills named in your brief":
+  members load all, base first, and a higher layer wins where they differ. The stack-pack template has a
+  "Builds on:" line for layer packs.
+- agent-hq: `/agent-hq:init` detects `typescript` (`typescript` dependency or `tsconfig.json`), `react` and `nextjs`
+  (writes the top layer only) with any package manager, offers `typescript` for JS-only repos, and maps
+  `pyproject.toml` / `requirements.txt` / `setup.py` to `python`. `/agent-hq:new-stack` can draft a layer on a
+  built-in base.
+
 ## 0.2.2 — 2026-12-14
 Fixes from an end-to-end run: notes repos, panel levels, a permission gap for `gh api`, and CI for this repo.
 - agent-hq: `/agent-hq:init` with `work.git = true` makes the notes either their own repo or tracked in the product

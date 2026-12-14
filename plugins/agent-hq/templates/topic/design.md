@@ -9,7 +9,7 @@ Panel level: <none | small | full> — <one-line reason, written before spawning
 ## Non-goals
 ## Solution
 ## Work packages
-| WP | Agent | Goal | Owned files | Repo / stack skill | Status |
+| WP | Agent | Goal | Owned files | Repo / stack skills | Status |
 |----|-------|------|-------------|--------------------|--------|
 
 ## Decision log

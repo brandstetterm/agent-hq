@@ -35,11 +35,15 @@ agent-hq/                                  marketplace repo
       agents/<role>.md                     11 roles (see §6)
       scripts/hq.py  scripts/profile.py  scripts/test_*.py
       hooks/hooks.json  hooks/guard.py  hooks/test_guard.py
-    stack-nextjs-pnpm/                     plugin (name: stack-nextjs-pnpm), depends on agent-hq
-      skills/nextjs-pnpm/SKILL.md (+ references/*.md)
-      hooks/hooks.json hooks/guard_nextjs.py hooks/test_guard_nextjs.py
-    stack-python-uv/                       plugin (name: stack-python-uv), depends on agent-hq
-      skills/python-uv/SKILL.md (+ references/*.md)
+    stack-typescript/                      plugin (name: stack-typescript), depends on agent-hq; base layer
+      skills/typescript/SKILL.md (+ references/*.md)
+      hooks/hooks.json hooks/guard_typescript.py hooks/test_guard_typescript.py
+    stack-react/                           plugin (name: stack-react), layer on stack-typescript
+      skills/react/SKILL.md
+    stack-nextjs/                          plugin (name: stack-nextjs), layer on stack-react + stack-typescript
+      skills/nextjs/SKILL.md
+    stack-python/                          plugin (name: stack-python), depends on agent-hq
+      skills/python/SKILL.md (+ references/*.md)
     kb-vault/                              plugin (name: kb-vault), depends on agent-hq
       skills/kb-vault/SKILL.md  references/*.md
       scripts/atlas.py (incl. index, init)  scripts/_toml.py  scripts/test_atlas.py
@@ -52,7 +56,8 @@ agent-hq/                                  marketplace repo
   (e.g. `${CLAUDE_PLUGIN_ROOT}/process/process.md`, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py …`).
   Claude Code substitutes it in skill/agent bodies and hook commands. It is NOT set as an env var in Bash.
 - Cross-plugin references (a stack skill or kb-vault script from a core prompt) go by **skill name**, never by path:
-  `agent-hq:…`, `stack-nextjs-pnpm:nextjs-pnpm`, `stack-python-uv:python-uv`, `kb-vault:kb-vault`.
+  `agent-hq:…`, `stack-typescript:typescript`, `stack-react:react`, `stack-nextjs:nextjs`, `stack-python:python`,
+  `kb-vault:kb-vault`.
 - Project-side files:
   - `.agent-hq/profile.toml` at the project root (the folder Claude is started in) — machine-readable profile.
   - `.agent-hq/learnings.md` — project-specific rules the retro adds (free Markdown, one bullet per rule).
@@ -88,8 +93,8 @@ key = "web"                      # short alias used in briefs and `hq.py metrics
 path = "web"                     # checkout or subproject folder (e.g. "apps/web"), relative to project root
 github = "example-org/web"
 base = "main"                    # default base branch for new work
-stack = "nextjs-pnpm"            # any lowercase kebab-case name, or other (see §7 for the skill it loads)
-stack_skill = ""                 # optional: exact skill to load, e.g. "stack-go" or "my-plugin:go"
+stack = "nextjs"                 # kebab-case name, list of names (["typescript", "my-layer"]) or other (§7)
+stack_skill = ""                 # optional: exact skill(s) to load, a name or a list, e.g. "stack-go" or "my-plugin:go"
 rules = ["CLAUDE.md", ".claude/rules/*.md"]   # files the implementer/reviewer must read
 docs = []                        # entry docs for researchers
 
@@ -107,7 +112,7 @@ design_source = "figma"          # figma | none
 
 [review]
 max_rounds = 3
-pre_pr_round = false             # run the stack skill's "Pre-PR review round" before the first push
+pre_pr_round = false             # run the stack skills' "Pre-PR review round" before the first push
 extra_gates = []                 # e.g. ["uv run poe complexity"] run by the lead with the gates
 contract_pairs = []              # e.g. ["web:types/api.ts <-> api:app/schemas.py"]
 
@@ -157,17 +162,28 @@ maxTurns`. Do NOT use `permissionMode`, `hooks`, `mcpServers` (ignored in plugin
 (`opus`, `sonnet`, `haiku`). Every agent body starts by reading
 `${CLAUDE_PLUGIN_ROOT}/process/contracts/member.md` and its brief.
 Stack knowledge is never in an agent body: implementer, test-writer, reviewer, ui-verifier, pr-shepherd and
-archivist load the stack skill named in their brief. The lead takes it from `hq.py profile` (the resolved
-`stack_skill` of the repo the WP touches, §7). Prompts never list the built-in packs as the only options.
+archivist load the stack skills named in their brief — all of them, base first; a higher layer wins where they
+differ. The lead takes them from `hq.py profile` (the resolved `skills` of the repo the WP touches, §7). Prompts say
+"the stack skills" (plural) and never list the built-in packs as the only options.
 
 ## 7. Stack skills — resolution and shape
-`repos[].stack` is any lowercase kebab-case name (`go`, `jvm-gradle`, `node-npm`) or `other`. The skill a repo's WPs
-load is resolved in `profile.py` (used by `hq.py profile` and `hq.py doctor`):
-1. `repos[].stack_skill` if set (exact skill name, e.g. `stack-go` or `my-plugin:go`)
-2. built-in packs: `nextjs-pnpm` → `stack-nextjs-pnpm:nextjs-pnpm`, `python-uv` → `stack-python-uv:python-uv`
+`repos[].stack` is a lowercase kebab-case name (`nextjs`, `go`, `jvm-gradle`), a non-empty list of such names
+(`["typescript", "my-layer"]`), or `other` (alone). The skills a repo's WPs load are resolved in `profile.py`
+(`resolve_stack_skills`, used by `hq.py profile` and `hq.py doctor`), as a list ordered base → top:
+1. `repos[].stack_skill` if set (a skill name or a list, e.g. `stack-go` or `["stack-typescript:typescript",
+   "my-plugin:ui"]`) — replaces everything below
+2. else each stack name with its implied bases in front, duplicates dropped. Layering: `react` implies `typescript`,
+   `nextjs` implies `react` (so typescript, react, nextjs). Per name:
+   - built-in packs: `typescript` → `stack-typescript:typescript`, `react` → `stack-react:react`,
+     `nextjs` → `stack-nextjs:nextjs`, `python` → `stack-python:python`
+   - any other name `<n>` → project-local skill `stack-<n>` at `.claude/skills/stack-<n>/SKILL.md`
+     (drafted by `/agent-hq:new-stack <n> [repo-key]`)
 3. `other` → no stack skill (gates and commands live in `.agent-hq/learnings.md`)
-4. any other name `<n>` → project-local skill `stack-<n>` at `.claude/skills/stack-<n>/SKILL.md`
-   (drafted by `/agent-hq:new-stack <n> [repo-key]`)
+Legacy aliases (0.2, removed in 0.4.0; `hq.py doctor` warns): `nextjs-pnpm` → `nextjs`, `python-uv` → `python`.
+`hq.py profile --json` gives `repos[].stack_skills` (list) and `repos[].stack_skill` (top layer only, for 0.2 callers).
+
+A layer skill states the skills it builds on in a `Builds on:` line right under its `#` title and repeats none of
+their content; roles load the bases first and the layer wins where it differs.
 
 Every stack skill (pack or project-local) has these `##` sections in this order, so agents can say "read section
 Gates": `Coding conventions`, `Testing`, `Gates` (scoped per-WP gates, after-merge gates, handoff gates, forbidden
@@ -189,7 +205,8 @@ hq.py ... metrics <team> <ID> [--pr KEY#N | owner/repo#N] [--write]
 hq.py ... commit  <message> [paths...]                     commits work_root (only if work.git); only given/changed-by-session paths
 hq.py ... idcheck <repo-path> <base>                       scans diff + commit messages for leaked IDs; exit 1 on hit
 hq.py ... profile [--json]                                 prints the resolved profile (for prompts), incl. the
-                                                           resolved stack skill per repo (`--json`: repos[].stack_skill,
+                                                           resolved stack skills per repo, base first (`--json`:
+                                                           repos[].stack_skills, stack_skill = top layer, stacks,
                                                            git_root, git_subdir)
 hq.py ... doctor                                           setup check, one line each ✓ ok / ! warning / ✗ error;
                                                            exit 1 if any ✗ (profile, work root, work root git, repos,

@@ -34,12 +34,12 @@ org = "example-org"
 key = "web"
 path = "web"
 github = "example-org/web"
-stack = "nextjs-pnpm"
+stack = "nextjs"
 
 [[repos]]
 key = "api"
 path = "services/api"
-stack = "python-uv"
+stack = "python"
 base = "develop"
 
 [guardrails]
@@ -178,12 +178,12 @@ stack_skill = "my-plugin:go"
 [[repos]]
 key = "web"
 path = "web"
-stack = "nextjs-pnpm"
+stack = "nextjs"
 
 [[repos]]
 key = "api"
 path = "api"
-stack = "python-uv"
+stack = "python"
 
 [[repos]]
 key = "misc"
@@ -197,9 +197,38 @@ stack = "jvm-gradle"
 [[repos]]
 key = "override"
 path = "o"
-stack = "python-uv"
+stack = "python"
 stack_skill = "stack-python-custom"
+
+[[repos]]
+key = "legacy"
+path = "legacy"
+stack = "nextjs-pnpm"
+
+[[repos]]
+key = "legacy-py"
+path = "legacy-py"
+stack = "python-uv"
+
+[[repos]]
+key = "multi"
+path = "multi"
+stack = ["typescript", "react"]
+
+[[repos]]
+key = "layer"
+path = "layer"
+stack = ["typescript", "my-layer"]
+
+[[repos]]
+key = "skills"
+path = "skills"
+stack = "typescript"
+stack_skill = ["stack-typescript:typescript", "my-plugin:ui"]
 '''
+    TS = "stack-typescript:typescript"
+    REACT = "stack-react:react"
+    NEXT = "stack-nextjs:nextjs"
 
     def test_any_kebab_case_stack_is_valid(self):
         for name in ("go", "jvm-gradle", "flutter", "node-npm", "rust", "other", "python3"):
@@ -208,34 +237,72 @@ stack_skill = "stack-python-custom"
     def test_resolution_rules(self):
         prof = P.Profile.load(self.write(self.REPOS))
         # 1. explicit stack_skill wins, also over a built-in stack
-        self.assertEqual(prof.stack_skill("explicit"), "my-plugin:go")
-        self.assertEqual(prof.stack_skill("override"), "stack-python-custom")
-        self.assertEqual(P.resolve_stack_skill(prof.repo("explicit"))["kind"], "explicit")
-        # 2. built-ins
-        self.assertEqual(prof.stack_skill("web"), "stack-nextjs-pnpm:nextjs-pnpm")
-        self.assertEqual(prof.stack_skill("api"), "stack-python-uv:python-uv")
-        self.assertEqual(P.resolve_stack_skill(prof.repo("api"))["kind"], "builtin")
+        self.assertEqual(prof.stack_skills("explicit"), ["my-plugin:go"])
+        self.assertEqual(prof.stack_skills("override"), ["stack-python-custom"])
+        self.assertEqual(P.resolve_stack_skills(prof.repo("explicit"))["kind"], "explicit")
+        # 2. built-ins, layers expanded base first
+        self.assertEqual(prof.stack_skills("web"), [self.TS, self.REACT, self.NEXT])
+        self.assertEqual(prof.stack_skills("api"), ["stack-python:python"])
+        self.assertEqual([e["kind"] for e in P.resolve_stack_skills(prof.repo("web"))["entries"]], ["builtin"] * 3)
         # 3. other (also the default) -> no skill
+        self.assertEqual(prof.stack_skills("misc"), [])
         self.assertIsNone(prof.stack_skill("misc"))
-        self.assertEqual(P.resolve_stack_skill(prof.repo("misc"))["kind"], "none")
+        self.assertEqual(P.resolve_stack_skills(prof.repo("misc"))["kind"], "none")
         # 4. any other name -> project-local stack-<name>
-        self.assertEqual(prof.stack_skill("svc"), "stack-jvm-gradle")
-        self.assertEqual(P.resolve_stack_skill(prof.repo("svc"))["kind"], "local")
+        self.assertEqual(prof.stack_skills("svc"), ["stack-jvm-gradle"])
+        self.assertEqual(P.resolve_stack_skills(prof.repo("svc"))["entries"][0]["kind"], "local")
         self.assertEqual(P.local_skill_file(self.root, "stack-jvm-gradle"),
                          self.root / ".claude" / "skills" / "stack-jvm-gradle" / "SKILL.md")
         with self.assertRaises(P.ProfileError):
-            prof.stack_skill("nope")
+            prof.stack_skills("nope")
+
+    def test_layers_and_lists(self):
+        prof = P.Profile.load(self.write(self.REPOS))
+        self.assertEqual(prof.stack_skills("multi"), [self.TS, self.REACT])
+        # a project-local layer on a built-in base
+        self.assertEqual(prof.stack_skills("layer"), [self.TS, "stack-my-layer"])
+        self.assertEqual(P.resolve_stack_skills(prof.repo("layer"))["stacks"], ["typescript", "my-layer"])
+        # explicit list kept in order
+        self.assertEqual(prof.stack_skills("skills"), [self.TS, "my-plugin:ui"])
+        # stack_skill (singular) is the top layer
+        self.assertEqual(prof.stack_skill("web"), self.NEXT)
+
+    def test_expand_stacks(self):
+        self.assertEqual(P.expand_stacks(["react"]), ["typescript", "react"])
+        self.assertEqual(P.expand_stacks(["nextjs", "typescript", "react"]), ["typescript", "react", "nextjs"])
+        self.assertEqual(P.expand_stacks(["python", "nextjs"]), ["python", "typescript", "react", "nextjs"])
+        self.assertEqual(P.expand_stacks(["other"]), [])
+        self.assertEqual(P.expand_stacks(["nextjs-pnpm"]), ["typescript", "react", "nextjs"])
+
+    def test_legacy_aliases(self):
+        prof = P.Profile.load(self.write(self.REPOS))
+        self.assertEqual(prof.stack_skills("legacy"), [self.TS, self.REACT, self.NEXT])
+        self.assertEqual(prof.stack_skills("legacy-py"), ["stack-python:python"])
+        self.assertEqual(P.resolve_stack_skills(prof.repo("legacy"))["legacy"], {"nextjs-pnpm": "nextjs"})
+        self.assertEqual(P.resolve_stack_skills(prof.repo("web"))["legacy"], {})
 
     def test_empty_stack_skill_falls_through(self):
         prof = P.Profile.load(self.write(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = 'go'\nstack_skill = ''\n"))
-        self.assertEqual(prof.stack_skill("a"), "stack-go")
+        self.assertEqual(prof.stack_skills("a"), ["stack-go"])
+        prof = P.Profile.load(self.write(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = 'go'\nstack_skill = []\n"))
+        self.assertEqual(prof.stack_skills("a"), ["stack-go"])
 
-    def test_json_has_resolved_stack_skill(self):
+    def test_stack_label(self):
+        self.assertEqual(P.stack_label({"stack": ["typescript", "react"]}), "typescript, react")
+        self.assertEqual(P.stack_label({"stack": "nextjs"}), "nextjs")
+        self.assertEqual(P.stack_label({}), "other")
+
+    def test_json_has_resolved_stack_skills(self):
         data = P.Profile.load(self.write(self.REPOS)).to_json()
-        skills = {r["key"]: r["stack_skill"] for r in data["repos"]}
-        self.assertEqual(skills, {"explicit": "my-plugin:go", "web": "stack-nextjs-pnpm:nextjs-pnpm",
-                                  "api": "stack-python-uv:python-uv", "misc": None, "svc": "stack-jvm-gradle",
-                                  "override": "stack-python-custom"})
+        repos = {r["key"]: r for r in data["repos"]}
+        self.assertEqual(repos["web"]["stack_skills"], [self.TS, self.REACT, self.NEXT])
+        self.assertEqual(repos["web"]["stack_skill"], self.NEXT)
+        self.assertEqual(repos["web"]["stacks"], ["typescript", "react", "nextjs"])
+        self.assertEqual(repos["multi"]["stack"], ["typescript", "react"])
+        self.assertEqual(repos["misc"]["stack_skills"], [])
+        self.assertIsNone(repos["misc"]["stack_skill"])
+        self.assertEqual(repos["legacy-py"]["stack_skills"], ["stack-python:python"])
+        self.assertEqual(repos["explicit"]["stack_skills"], ["my-plugin:go"])
 
 
 MONOREPO = MINIMAL + '''
@@ -340,6 +407,13 @@ class ValidationTests(ProfileTestCase):
         self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = 3\n", "kebab-case")
         self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack_skill = 'a b'\n", "stack_skill")
         self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack_skill = 1\n", "stack_skill")
+        self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack_skill = ['ok', 'a b']\n", "stack_skill")
+        self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = []\n", "kebab-case")
+        self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = ['typescript', 'React']\n",
+                           "kebab-case")
+        self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = ['typescript', 1]\n", "kebab-case")
+        self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = ['other', 'python']\n",
+                           "cannot be combined")
         self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\ngithub = 'nope'\n", "owner/repo")
         self.assertInvalid(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nrules = 'CLAUDE.md'\n", "rules must be a list")
 

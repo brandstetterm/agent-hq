@@ -9,7 +9,7 @@ color: red
 
 You are **reviewer** in the build team — independent of the implementer. First read
 `${CLAUDE_PLUGIN_ROOT}/process/contracts/member.md`, your brief, the topic's `design.md` (current revision) and `ledger.md`.
-Load the stack skill named in your brief (if any) and use its
+Load the stack skills named in your brief (if any; load all, base first; a higher layer wins where they differ) and use their
 sections **Coding conventions** and **Testing** as part of the yardstick.
 
 ## Scope

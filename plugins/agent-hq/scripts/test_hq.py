@@ -60,7 +60,7 @@ org = "example-org"
 key = "web"
 path = "web"
 github = "example-org/web"
-stack = "nextjs-pnpm"
+stack = "nextjs"
 
 [[repos]]
 key = "api"
@@ -417,14 +417,18 @@ class FileCommandTests(CliTestCase):
         self.assertEqual(self.run_cli("profile"), 0)
         self.assertIn("owner:          Alex", self.out)
         self.assertIn("repo web", self.out)
-        self.assertIn("skill stack-nextjs-pnpm:nextjs-pnpm", self.out)
-        self.assertIn("skill — (gates in learnings.md)", self.out)
+        self.assertIn("stack nextjs · skills stack-typescript:typescript, stack-react:react, stack-nextjs:nextjs",
+                      self.out)
+        self.assertIn("skills — (gates in learnings.md)", self.out)
         self.assertEqual(self.run_cli("profile", "--json"), 0)
         data = json.loads(self.out)
         self.assertEqual(data["project"]["owner"], "Alex")
         self.assertEqual(data["_resolved"]["work_root"], str(self.root))
         self.assertEqual(data["repos"][1]["stack"], "other")
-        self.assertEqual(data["repos"][0]["stack_skill"], "stack-nextjs-pnpm:nextjs-pnpm")
+        self.assertEqual(data["repos"][0]["stack_skills"],
+                         ["stack-typescript:typescript", "stack-react:react", "stack-nextjs:nextjs"])
+        self.assertEqual(data["repos"][0]["stack_skill"], "stack-nextjs:nextjs")
+        self.assertEqual(data["repos"][1]["stack_skills"], [])
         self.assertIsNone(data["repos"][1]["stack_skill"])
         self.run_cli("--root", "/elsewhere", "profile", "--json")
         self.assertEqual(json.loads(self.out)["_resolved"]["work_root"], str(Path("/elsewhere").resolve()))
@@ -658,7 +662,7 @@ root = "notes/work"
 [[repos]]
 key = "web"
 path = "web"
-stack = "nextjs-pnpm"
+stack = "nextjs"
 
 [[repos]]
 key = "api"
@@ -700,7 +704,8 @@ class DoctorTests(GitTestCase):
         skill.parent.mkdir(parents=True)
         skill.write_text("---\nname: stack-go\n---\n")
         self.plugins = tmp / "plugins"
-        self.make_plugin(self.plugins / "stack-nextjs-pnpm", "stack-nextjs-pnpm", "nextjs-pnpm")
+        for name in ("typescript", "react", "nextjs"):
+            self.make_plugin(self.plugins / f"stack-{name}", f"stack-{name}", name)
         os.environ[hq.ENV_PLUGIN_DIRS] = str(self.plugins)
 
     def tearDown(self):
@@ -741,7 +746,8 @@ class DoctorTests(GitTestCase):
         self.assertIn("doctor: 0 error(s), 0 warning(s)", self.out)
         self.assertMark("profile ", hq.OK)
         self.assertMark("work root", hq.OK)
-        self.assertMark("repo web: stack nextjs-pnpm → stack-nextjs-pnpm:nextjs-pnpm", hq.OK)
+        for skill in ("stack-typescript:typescript", "stack-react:react", "stack-nextjs:nextjs"):
+            self.assertMark(f"repo web: stack nextjs → {skill}", hq.OK)
         self.assertMark("repo api: stack go → stack-go", hq.OK)
         self.assertMark("gh CLI authenticated", hq.OK)
         self.assertMark("git user configured", hq.OK)
@@ -834,22 +840,25 @@ class DoctorTests(GitTestCase):
     def test_plugin_skill_lookup(self):
         os.environ.pop(hq.ENV_PLUGIN_DIRS)
         self.assertEqual(self.run_cli("doctor"), 0)  # a warning only
-        self.assertMark("repo web: stack nextjs-pnpm", hq.WARN)
-        self.assertIn("claude plugin install stack-nextjs-pnpm@agent-hq --scope project", self.line("repo web: stack"))
+        self.assertMark("repo web: stack nextjs → stack-typescript", hq.WARN)
+        self.assertIn("claude plugin install stack-typescript@agent-hq --scope project",
+                      self.line("repo web: stack nextjs → stack-typescript"))
+        self.assertIn("claude plugin install stack-nextjs@agent-hq --scope project",
+                      self.line("repo web: stack nextjs → stack-nextjs"))
         inst = self.home / ".claude" / "plugins" / "installed_plugins.json"
         inst.parent.mkdir(parents=True)
         entry = {"scope": "project", "projectPath": str(self.proj / "other-project"), "installPath": "/x"}
-        inst.write_text(json.dumps({"version": 2, "plugins": {"stack-nextjs-pnpm@agent-hq": [entry]}}))
+        inst.write_text(json.dumps({"version": 2, "plugins": {"stack-nextjs@agent-hq": [entry]}}))
         self.run_cli("doctor")
-        self.assertMark("repo web: stack nextjs-pnpm", hq.WARN)
-        self.assertIn("only for other projects", self.line("repo web: stack"))
+        self.assertMark("repo web: stack nextjs → stack-nextjs", hq.WARN)
+        self.assertIn("only for other projects", self.line("repo web: stack nextjs → stack-nextjs"))
         entry["projectPath"] = str(self.proj)
-        inst.write_text(json.dumps({"version": 2, "plugins": {"stack-nextjs-pnpm@agent-hq": [entry]}}))
+        inst.write_text(json.dumps({"version": 2, "plugins": {"stack-nextjs@agent-hq": [entry]}}))
         self.run_cli("doctor")
-        self.assertMark("repo web: stack nextjs-pnpm", hq.OK)
-        inst.write_text(json.dumps({"version": 2, "plugins": {"stack-nextjs-pnpm@agent-hq": [{"scope": "user"}]}}))
+        self.assertMark("repo web: stack nextjs → stack-nextjs", hq.OK)
+        inst.write_text(json.dumps({"version": 2, "plugins": {"stack-nextjs@agent-hq": [{"scope": "user"}]}}))
         self.run_cli("doctor")
-        self.assertMark("repo web: stack nextjs-pnpm", hq.OK)
+        self.assertMark("repo web: stack nextjs → stack-nextjs", hq.OK)
 
     def test_explicit_plugin_skill_via_plugin_dir(self):
         self.make_plugin(self.plugins / "my-go", "my-go", "go")
@@ -861,6 +870,26 @@ class DoctorTests(GitTestCase):
         self.run_cli("doctor")
         self.assertMark("repo api: stack go → my-go:rust", hq.WARN)
         self.assertIn("my-go@<marketplace>", self.line("repo api: stack"))
+
+    def test_legacy_alias_warns_and_resolves(self):
+        self.profile_path.write_text(DOCTOR_PROFILE.replace('stack = "nextjs"', 'stack = "nextjs-pnpm"'))
+        self.assertEqual(self.run_cli("doctor"), 0, self.out)
+        self.assertMark("repo web: stack nextjs-pnpm → legacy alias 'nextjs-pnpm'", hq.WARN)
+        self.assertIn('set stack = "nextjs" (loads typescript, react, nextjs)', self.line("legacy alias"))
+        self.assertMark("repo web: stack nextjs-pnpm → stack-react:react", hq.OK)
+        self.run_cli("profile")
+        self.assertIn("stack nextjs-pnpm · skills stack-typescript:typescript, stack-react:react, "
+                      "stack-nextjs:nextjs", self.line("repo web"))
+
+    def test_stack_list_checks_each_skill(self):
+        self.profile_path.write_text(DOCTOR_PROFILE.replace('stack = "go"', 'stack = ["typescript", "go"]'))
+        self.assertEqual(self.run_cli("doctor"), 0, self.out)
+        self.assertMark("repo api: stack typescript, go → stack-typescript:typescript", hq.OK)
+        self.assertMark("repo api: stack typescript, go → stack-go", hq.OK)
+        shutil.rmtree(self.proj / ".claude")
+        self.assertEqual(self.run_cli("doctor"), 1)
+        self.assertMark("repo api: stack typescript, go → stack-go", hq.FAIL)
+        self.assertIn("/agent-hq:new-stack go api", self.line("repo api: stack typescript, go → stack-go"))
 
     def test_stack_other_warns(self):
         self.profile_path.write_text(DOCTOR_PROFILE.replace('stack = "go"', 'stack = "other"'))

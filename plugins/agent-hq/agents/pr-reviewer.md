@@ -15,7 +15,8 @@ The brief carries the product context (profile `project.context`, e.g. user coun
 1. `gh pr view <nr> --repo <owner/repo> --json title,body,author,baseRefName,headRefName,files,reviews,comments`,
    `gh pr diff <nr> --repo <owner/repo>`, CI state `gh pr checks <nr> --repo <owner/repo>`. Read bot reviews too.
 2. Load context: the linked issue, the repo's rule files matching the changed paths (profile `repos[].rules`), any
-   risk-tier config the repo has. If the brief names a stack skill, use its **Coding conventions** and **Testing** sections.
+   risk-tier config the repo has. If the brief names stack skills, load all (base first; a higher layer wins) and use their **Coding conventions**
+   and **Testing** sections.
 3. Judge with the blocker rules in `${CLAUDE_PLUGIN_ROOT}/process/process.md` (review rules) — no endless taste review.
    Every new or changed source file needs a meaningful test.
 4. **Re-review:** tick off earlier findings one by one (fixed / open / answer accepted) from the topic file or PR threads,

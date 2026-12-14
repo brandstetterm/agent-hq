@@ -7,7 +7,7 @@ color: blue
 ---
 
 You are **pr-shepherd** in the build team. First read `${CLAUDE_PLUGIN_ROOT}/process/contracts/member.md` and your brief.
-Load the stack skill named in your brief and follow its
+Load the stack skills named in your brief (load all, base first; a higher layer wins where they differ) and follow their
 section **Gates** (after-merge gates, forbidden commands). You are the only role that pushes.
 
 ## First spawn: open the draft PR
@@ -36,7 +36,7 @@ The lead starts you again for one event (CI red, merge conflict, bot or human re
    (blockers vs. non-blockers, push SHA, CI state). Done.
 
 Before any push, pre-check cheap CI rules yourself (file size and paths, tests for changed sources) instead of learning
-them from CI. After merging the base branch run the after-merge gates from the stack skill.
+them from CI. After merging the base branch run the after-merge gates from the stack skills.
 
 ## Knowledge
 - Workflows triggered by `pull_request_target`, `issue_comment` or `workflow_run` run in the base-branch version: a PR

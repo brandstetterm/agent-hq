@@ -27,10 +27,11 @@ org = "<github org>"
 # path = "web"                   # checkout path relative to project root
 # github = "example-org/web"
 # base = "main"                  # default base branch for new work
-# stack = "nextjs-pnpm"          # any kebab-case name: nextjs-pnpm and python-uv have built-in packs; other names
-#                                # (go, jvm-gradle, …) load the project skill stack-<name> (/agent-hq:new-stack);
+# stack = "nextjs"               # a kebab-case name or a list (stack = ["typescript", "my-layer"]). Built-in packs:
+#                                # typescript, react (+ typescript), nextjs (+ react + typescript), python. Other
+#                                # names (go, jvm-gradle, …) load the project skill stack-<name> (/agent-hq:new-stack);
 #                                # other = no stack skill (gates go into .agent-hq/learnings.md)
-# stack_skill = "my-plugin:go"   # optional: exact skill to load instead (e.g. a marketplace pack)
+# stack_skill = "my-plugin:go"   # optional: exact skill(s) to load instead, a name or a list, base first
 # rules = ["CLAUDE.md", ".claude/rules/*.md"]   # files the implementer/reviewer must read
 # docs = []                      # entry docs for researchers
 

@@ -1,15 +1,17 @@
 {
-  "name": "stack-nextjs-pnpm",
-  "version": "0.1.1",
-  "description": "Stack skill for agent-hq roles working in Next.js + pnpm + Vitest repos, and a hook that keeps test runs scoped.",
+  "name": "stack-nextjs",
+  "version": "0.3.0",
+  "description": "Next.js layer for agent-hq roles (builds on stack-react and stack-typescript): server/client components, server actions, caching, next build gate, next dev.",
   "keywords": [
     "agent-hq",
     "nextjs",
-    "pnpm",
-    "vitest"
+    "react",
+    "typescript"
   ],
   "dependencies": [
-    "agent-hq"
+    "agent-hq",
+    "stack-typescript",
+    "stack-react"
   ],
   "license": "MIT",
   "author": {

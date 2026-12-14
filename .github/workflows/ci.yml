@@ -28,7 +28,7 @@ jobs:
       - name: Run unittest suites
         run: |
           set -e
-          for dir in plugins/agent-hq/scripts plugins/agent-hq/hooks plugins/stack-nextjs-pnpm/hooks plugins/kb-vault/scripts; do
+          for dir in plugins/agent-hq/scripts plugins/agent-hq/hooks plugins/stack-typescript/hooks plugins/kb-vault/scripts; do
             echo "::group::$dir"
             python -m unittest discover -s "$dir" -p 'test_*.py' -v
             echo "::endgroup::"

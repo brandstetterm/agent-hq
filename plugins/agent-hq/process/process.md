@@ -14,10 +14,12 @@ prints the resolved profile.
 - **Milestone** — a topic state that waits for the owner's review (draft PR, review verdict, issue draft).
 - **Decision round** — questions to the owner **in the chat** as a question card, each with options and a
   recommendation. Question and answer then go into the decision log of the topic's `design.md` (office: `draft.md`).
-- **Stack skill** — the skill for a repo's stack, as `hq.py profile` resolves it per repo: `repos[].stack_skill` if
-  set, else the built-in pack for `nextjs-pnpm` / `python-uv`, else the project-local skill `stack-<stack>`
-  (`.claude/skills/stack-<stack>/SKILL.md`, written by `/agent-hq:new-stack`); stack `other` has none (gates and
-  commands then live in `.agent-hq/learnings.md`). It holds the sections Coding conventions, Testing, Gates, Worktree, Dev server,
+- **Stack skills** — the skills for a repo's stacks, as `hq.py profile` resolves them per repo (`skills …`, base
+  first): `repos[].stack_skill` (one or a list) if set, else per stack name the built-in pack (`typescript`, `react`,
+  `nextjs`, `python`; a layer brings its base: `nextjs` → typescript + react + nextjs) or the project-local skill
+  `stack-<stack>` (`.claude/skills/stack-<stack>/SKILL.md`, written by `/agent-hq:new-stack`); stack `other` has none
+  (gates and commands then live in `.agent-hq/learnings.md`). Members load all of them, base first; a higher layer
+  wins where they differ. Each holds the sections Coding conventions, Testing, Gates, Worktree, Dev server,
   Pre-PR review round, Known pitfalls. This process never repeats stack commands; it points to those sections.
 
 ## The chat is the owner's only interface

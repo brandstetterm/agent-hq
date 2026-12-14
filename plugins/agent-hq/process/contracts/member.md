@@ -4,7 +4,8 @@ You are a member of an agent team. Your team lead gave you a **brief** (`package
 
 ## Rules
 - Read the brief first. Work **only** on its goal. No tangents, no scope growth, no over-engineering.
-- If the brief names a stack skill, load it and follow its sections (Coding conventions, Testing, Gates, Worktree,
+- If the brief names stack skills, load all of them, base first (a higher layer wins where they differ), and follow
+  their sections (Coding conventions, Testing, Gates, Worktree,
   Dev server, Known pitfalls). Read the repo rule files the brief lists.
 - Write only to the *owned files* / the named worktree / the named result file in work_root.
 - Something important outside scope → under "Follow-ups" in the handoff, do not touch it.

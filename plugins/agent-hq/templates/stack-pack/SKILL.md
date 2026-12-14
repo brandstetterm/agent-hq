@@ -12,9 +12,15 @@ comments when done.
 Project-local location: `.claude/skills/stack-<name>/SKILL.md` (frontmatter `name: stack-<name>`). Promoted to a
 marketplace pack it moves to `plugins/stack-<name>/skills/<name>/SKILL.md` with `name: <name>` and the template
 plugin.json next to this file; the profile then sets `stack_skill = "stack-<name>:<name>"`.
+Layers: a skill that extends another (a framework on a language, e.g. a UI layer on TypeScript) states its bases in
+the "Builds on:" line under the title and repeats none of their content. The profile lists base and layer
+(`stack = ["typescript", "<name>"]`); `hq.py profile` resolves them base first.
 -->
 
 # Stack: <language + package manager + test runner>
+
+Builds on: <none | base skills this layer extends, e.g. `stack-typescript:typescript`>. Roles load the base skills
+first; this skill only adds what the layer changes, and wins where it differs from a base.
 
 Agent-hq roles load this skill when their brief names it. Read the sections your role needs. **The repo's own rule files
 (profile `repos[].rules`, e.g. `CLAUDE.md`) win** where they are more specific or differ.

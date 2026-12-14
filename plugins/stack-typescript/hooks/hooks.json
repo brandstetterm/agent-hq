@@ -1,5 +1,5 @@
 {
-  "description": "stack-nextjs-pnpm guard: no repo-wide test, coverage or format runs; scope Vitest to the files you changed",
+  "description": "stack-typescript guard: no repo-wide test, coverage or format runs; scope Vitest/Jest to the files you changed",
   "hooks": {
     "PreToolUse": [
       {
@@ -10,7 +10,7 @@
             "command": "python3",
             "timeout": 10,
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/guard_nextjs.py"
+              "${CLAUDE_PLUGIN_ROOT}/hooks/guard_typescript.py"
             ]
           }
         ]

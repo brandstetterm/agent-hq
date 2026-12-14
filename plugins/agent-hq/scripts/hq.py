@@ -48,11 +48,14 @@ Commands
           Scans added lines of `git diff <base>...HEAD` and the messages of `git log <base>..HEAD` with the
           profile's leak pattern (topic IDs, WP numbers, ledger / review-round wording). Exit 1 on hits.
   profile [--json]
-          Prints the resolved profile, incl. the resolved stack skill per repo and, for a repo path inside a
-          checkout, "subproject <subdir> of <git top-level>". --json adds repos[].git_root and git_subdir.
+          Prints the resolved profile, incl. the resolved stack skills per repo (base first, layers and legacy
+          aliases expanded) and, for a repo path inside a checkout, "subproject <subdir> of <git top-level>".
+          --json adds repos[].stack_skills (list, base first), stacks (expanded names), git_root and git_subdir;
+          repos[].stack_skill is the top layer only (kept for 0.2 callers).
   doctor
           Checks the setup, one line each (✓ ok, ! warning, ✗ error): profile, work root, per repo (path, git,
-          base branch, stack skill), gh CLI + auth, git user, worktree dir ignored. Exit 1 if any ✗.
+          base branch, each stack skill, legacy stack aliases), gh CLI + auth, git user, worktree dir ignored.
+          Exit 1 if any ✗.
           A repo path may be a subproject folder inside a git checkout (✓ "subproject of <top>", base branch
           checked there); only a path outside any git work tree is ✗.
           Plugin skills are looked up in ~/.claude/plugins/installed_plugins.json and in the plugin folders
@@ -860,7 +863,8 @@ def cmd_profile(ctx: Ctx, a) -> None:
         top, sub = prof.git_location(r)
         where = " · not in a git repo" if top is None else (f" · subproject {sub} of {top}" if sub else "")
         lines.append(f"repo {r['key']:<9} {path}{where} · {r['github'] or '—'} · base {r['base']}"
-                     f" · stack {r['stack']} · skill {prof.stack_skill(r) or '— (gates in learnings.md)'}")
+                     f" · stack {P.stack_label(r)}"
+                     f" · skills {', '.join(prof.stack_skills(r)) or '— (gates in learnings.md)'}")
     lines += [
         f"worktrees:      {prof.resolve_path(d['worktree']['dir'])}",
         f"protected ports: {', '.join(map(str, d['devserver']['protected_ports'])) or '—'}",
@@ -965,11 +969,9 @@ def check_plugin_skill(skill: str, project_root: Path) -> tuple[str, str]:
     return WARN, f"{skill}: plugin {plugin} not installed — {install}"
 
 
-def check_stack_skill(prof, repo: dict) -> tuple[str, str]:
-    res = P.resolve_stack_skill(repo)
-    skill, kind = res["skill"], res["kind"]
-    if kind == "none":
-        return WARN, "no stack skill — gates must be in .agent-hq/learnings.md"
+def check_stack_skill(prof, repo: dict, entry: dict) -> tuple[str, str]:
+    """One resolved stack skill of a repo (an entry of P.resolve_stack_skills)."""
+    skill, kind = entry["skill"], entry["kind"]
     if ":" in skill:
         return check_plugin_skill(skill, prof.project_root)
     local = P.local_skill_file(prof.project_root, skill)
@@ -978,9 +980,21 @@ def check_stack_skill(prof, repo: dict) -> tuple[str, str]:
     user = P.local_skill_file(Path.home(), skill)
     if user.is_file():
         return OK, f"{skill} (user skill {user})"
-    hint = f"/agent-hq:new-stack {res['stack']} {repo['key']}" if kind == "local" \
+    hint = f"/agent-hq:new-stack {entry['stack']} {repo['key']}" if kind == "local" \
         else f"create .claude/skills/{skill}/SKILL.md"
     return FAIL, f"{skill}: {local.relative_to(prof.project_root)} missing — run {hint}"
+
+
+def check_stack_skills(prof, repo: dict) -> list[tuple[str, str]]:
+    """Doctor lines for a repo's stacks: legacy-alias warnings, then one line per resolved skill (base first)."""
+    res = P.resolve_stack_skills(repo)
+    out = []
+    for alias, new in res["legacy"].items():
+        out.append((WARN, f"legacy alias '{alias}' (removed in {P.LEGACY_REMOVED_IN}) — set stack = \"{new}\""
+                          f" (loads {', '.join(P.expand_stacks([new]))})"))
+    if res["kind"] == "none":
+        return out + [(WARN, "no stack skill — gates must be in .agent-hq/learnings.md")]
+    return out + [check_stack_skill(prof, repo, e) for e in res["entries"]]
 
 
 def doctor_repo(doc: Doctor, prof, repo: dict) -> None:
@@ -1000,8 +1014,8 @@ def doctor_repo(doc: Doctor, prof, repo: dict) -> None:
         else:
             doc.add(FAIL, f"repo {key}: {where}: base branch '{base}' found neither locally nor as origin/{base} "
                           f"— fix [[repos]] base or run git fetch")
-    mark, text = check_stack_skill(prof, repo)
-    doc.add(mark, f"repo {key}: stack {repo['stack']} → {text}")
+    for mark, text in check_stack_skills(prof, repo):
+        doc.add(mark, f"repo {key}: stack {P.stack_label(repo)} → {text}")
 
 
 def doctor_tools(doc: Doctor, cwd: Optional[Path]) -> None:

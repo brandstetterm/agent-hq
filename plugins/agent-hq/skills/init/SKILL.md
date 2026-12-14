@@ -34,11 +34,16 @@ the chat (≤ 10 lines) and stop; write nothing.
   several entries share one checkout). The checkout root gets its own entry only if it has a code stack of its own
   (not just a workspace `package.json` without app code and dependencies like `next`); a checkout without
   subprojects is one entry as before. Per entry:
-  - stack (first match, manifests in the entry folder, lockfile as above): `package.json` + `pnpm-lock.yaml` with a
-    `next` dependency → `nextjs-pnpm`, without → `node-pnpm`; `package.json` + `package-lock.json` → `node-npm`;
-    `package.json` + `yarn.lock` → `node-yarn`; `pyproject.toml` + `uv.lock` → `python-uv`, without `uv.lock` →
-    `python-pip`; `go.mod` → `go`; `Cargo.toml` → `rust`; `pom.xml` → `jvm-maven`; `build.gradle` /
-    `build.gradle.kts` → `jvm-gradle`; `pubspec.yaml` → `flutter`; else `other`
+  - stack (first match, manifests in the entry folder; any package manager or lockfile):
+    - `package.json` with a `typescript` dependency (any dependency section) or a `tsconfig.json` → `typescript`; with
+      a `react` dependency as well → `react`; with a `next` dependency as well → `nextjs`. Write only the top layer
+      (e.g. `stack = "nextjs"`): it implies its bases (nextjs → react + typescript, react → typescript).
+    - `package.json` without TypeScript → mark it "JS only" in the repo table and fold a choice into question 3's
+      text: `typescript` anyway (the pack's gates and tooling mostly apply; its type-check gate does not) or a
+      project-local stack via `/agent-hq:new-stack` (e.g. `node-npm`). Default: `typescript` with that note.
+    - `pyproject.toml`, `requirements.txt` or `setup.py` → `python` (uv, Poetry or plain pip alike).
+    - `go.mod` → `go`; `Cargo.toml` → `rust`; `pom.xml` → `jvm-maven`; `build.gradle` / `build.gradle.kts` →
+      `jvm-gradle`; `pubspec.yaml` → `flutter`; else `other`.
   - rules: those of `CLAUDE.md`, `AGENTS.md`, `.claude/rules/*.md` that exist in the entry folder or, for a
     subproject, in its checkout root (paths relative to the entry folder, e.g. `../../CLAUDE.md`); docs: `README.md`
     if present
@@ -110,13 +115,15 @@ Also ask for corrections to the repo table only if detection was ambiguous (fold
 
 ## 4. Verify
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py profile` (bundled TOML reader, works without `tomllib`). An error means
-the profile is broken: fix it before the summary. It prints the resolved stack skill per repo. Then
+the profile is broken: fix it before the summary. It prints the resolved stack skills per repo (base first). Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py desk` to confirm the work root is usable.
 
 ## 5. Check stack skills
-Each repo's stack skill resolves as: `stack_skill` if set → built-in pack (`nextjs-pnpm`, `python-uv`) → none for
-`other` → project-local `stack-<stack>` in `.claude/skills/`. Then:
-- Built-in pack not installed → give the command, e.g. `claude plugin install stack-nextjs-pnpm@agent-hq --scope project`.
+A repo's stack skills resolve as: `stack_skill` (one or a list) if set → per stack name, layers expanded base first,
+the built-in pack (`typescript`, `react`, `nextjs`, `python`) or the project-local `stack-<stack>` in
+`.claude/skills/` → none for `other`. Then:
+- Built-in pack not installed → give the commands for every layer, e.g. for `nextjs`:
+  `claude plugin install stack-typescript@agent-hq --scope project` (same for `stack-react`, `stack-nextjs`).
 - Detected stack without a resolvable skill (e.g. `go`, `node-npm`) → offer `/agent-hq:new-stack <stack> <repo-key>`
   per stack (one line each); do not run it unasked. Until it exists the doctor reports ✗ for that repo.
 - Stack `other` → WPs there get no stack skill; the lead takes gates and worktree commands from
@@ -125,6 +132,6 @@ Mention the optional `kb-vault@agent-hq` plugin for long-term knowledge once. Fi
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py doctor` and keep its ✗ / ! lines for the summary.
 
 ## 6. Summary (chat, ≤ 15 lines)
-Files created / skipped (already existed) / merged, repos with key, base, stack and stack skill, doctor ✗ / ! lines
+Files created / skipped (already existed) / merged, repos with key, base, stack and stack skills, doctor ✗ / ! lines
 with fixes (missing plugins with install commands, `/agent-hq:new-stack` offers), open items for the owner (fill `project.context`, review `[external_effects]`, worktree dir still not ignored). End with
 how to start: `/agent-hq:build-lead <task>` or `/agent-hq:office-lead <task>`.

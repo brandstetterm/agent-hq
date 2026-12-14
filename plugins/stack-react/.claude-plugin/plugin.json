@@ -1,0 +1,22 @@
+{
+  "name": "stack-react",
+  "version": "0.3.0",
+  "description": "React UI layer for agent-hq roles (builds on stack-typescript): components, Testing Library, design tokens, accessibility, dev server and UI checks.",
+  "keywords": [
+    "agent-hq",
+    "react",
+    "testing-library",
+    "accessibility"
+  ],
+  "dependencies": [
+    "agent-hq",
+    "stack-typescript"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Manuel Brandstetter",
+    "url": "https://github.com/brandstetterm"
+  },
+  "homepage": "https://github.com/brandstetterm/agent-hq",
+  "repository": "https://github.com/brandstetterm/agent-hq"
+}

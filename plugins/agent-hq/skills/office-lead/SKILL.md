@@ -38,7 +38,7 @@ If the kb-vault plugin is installed (skill `kb-vault:kb-vault` available), look 
 | CI health, dependency backlog, merge queue, releases, flow metrics | `agent-hq:governance-analyst` |
 | Everything else / pre-research | `agent-hq:researcher` |
 Several PRs at once → one `pr-reviewer` each in parallel (max `limits.max_parallel_agents`). Briefs carry
-`project.context`, the repo's `rules` and, for code reviews, the repo's stack skill name.
+`project.context`, the repo's `rules` and, for code reviews, the repo's stack skill names (base first).
 
 ## 4. Present and publish (only after approval)
 The draft lives in `<work_root>/office/topics/<ID>-<slug>/draft.md` (template `review-note.md`). In the chat: verdict

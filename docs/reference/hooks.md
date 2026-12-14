@@ -8,7 +8,7 @@ Each guardrail hook rule: what it blocks, when it applies, the gist of its deny 
 - Both guards are `PreToolUse` command hooks written in Python 3 standard library. They read the hook JSON on stdin
   and either stay silent (allow) or print a deny decision (the core guard's rule (e) prints an ask decision: Claude
   Code then shows you a permission prompt). The deny reason starts with `agent-hq guard:` or
-  `stack-nextjs-pnpm guard:` and tells the agent what to do instead.
+  `stack-typescript guard:` and tells the agent what to do instead.
 - They apply to the main session and to every subagent, in every project where the plugin is enabled.
 - **Only commands count, not text.** A rule matches a word only in command position: at the start of a command or
   after `;`, `&&`, `||`, `|`, `$(` or a backtick, after leading `VAR=value` assignments and wrappers such as `sudo`,
@@ -49,24 +49,27 @@ Notes:
   (`gh api graphql -f query=…`) counts as a write too, since a query and a mutation look the same. Mentions in
   quoted text or heredoc bodies (a commit message) never match.
 
-## Stack guard (`stack-nextjs-pnpm`, `hooks/guard_nextjs.py`)
+## Stack guard (`stack-typescript`, `hooks/guard_typescript.py`)
 
-Matcher: `Bash`. Installed with the `stack-nextjs-pnpm` plugin.
+Matcher: `Bash`. Installed with the `stack-typescript` plugin (so also for React and Next.js repos, which install it
+as their base). `<pm>` is any of pnpm, npm, yarn, bun.
 
 | Blocks | Deny message (gist) | Override |
 |--------|---------------------|----------|
-| `pnpm test`, `pnpm coverage` (also `pnpm run …`, `npm …`, `yarn …`) without a path or filter | Runs the full suite; run `pnpm exec vitest related --run <changed source files>` plus `pnpm exec vitest run <test files you changed>`; for coverage add `--coverage --coverage.include=<source files>` | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
-| The same scripts on a whole test directory (`.`, `src`, `app`, `tests`, `test`, `__tests__`, `tests/unit`, `tests/unit/<area>`, `tests/integration[/<area>]`, `tests/e2e`) | Runs a whole test directory; scope it to your files | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
-| `vitest`, `vitest run` without file arguments (bare, via `pnpm exec`, `pnpm`, `pnpm dlx`, `npx`, `bunx`), or on one of the directories above | Runs the full suite or a whole directory; scope it | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
-| `pnpm format` (any package manager) | Repo-wide formatting rewrites files you did not touch; `pnpm exec prettier --write <files>` | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
-| `prettier --write .` | Same | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| Test or coverage scripts without a file argument: `<pm> test`, `<pm> run test`, `<pm> coverage`, `<pm> run test:unit`, `npm t`, `bun test` | Runs the full suite; run Vitest/Jest on your changed files only (e.g. `vitest related --run <files>`, `jest --findRelatedTests <files>`) | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| Vitest, Jest or test scripts on a whole test directory (`.`, `src`, `app`, `tests`, `tests/unit`, `tests/unit/<area>`, `tests/integration[/<area>]`, `tests/e2e`) | Runs a whole test directory; scope it to your files | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| Argument-less `vitest`, `vitest run`, `vitest related --run`, `jest`, `jest --coverage` (bare or via `pnpm exec`, `pnpm dlx`, `npx`, `npm exec`, `yarn`, `yarn dlx`, `bunx`, `bun x`) | Runs the full suite; scope it | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| Repo-wide formatting or fixing: the `format` script, `prettier --write .`, `biome format\|check\|lint --write` on `.` or without files, `eslint --fix .` | Rewrites files you did not touch; format your files only | `AGENT_HQ_ALLOW_FULL_SUITE=1` |
 
-Allowed: `pnpm exec vitest related --run <files>`, `pnpm exec vitest run <test files>`, `prettier --write <files>`.
+Allowed: `vitest related --run <files>`, `vitest run <test files>`, `jest --findRelatedTests <files>`,
+`jest <test files>`, `--changed` / `--onlyChanged` / `--changedSince`, `prettier --write <files>`.
 
 **Scope:** the guard acts only when the folder the command runs in (the hook's working directory, adjusted by a
-leading `cd <dir> &&` or `pnpm -C <dir>`) lies inside a `[[repos]]` entry with `stack = "nextjs-pnpm"`. Without a
-profile it acts when that folder, or a parent up to the git root, has a `pnpm-lock.yaml`. In other repos of the same
-project nothing is blocked.
+leading `cd <dir> &&` or a package manager's `-C` / `--dir` / `--prefix` / `--cwd <dir>`) lies inside a `[[repos]]`
+entry whose `stack` contains `typescript`, `react` or `nextjs` (or the legacy `nextjs-pnpm`), or whose `stack_skill`
+names a `stack-typescript`, `stack-react` or `stack-nextjs` skill. Without a profile it acts when that folder, or a
+parent up to the git root, has a JavaScript lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`,
+`bun.lockb`). In other repos of the same project nothing is blocked.
 
 ## Settings that are not hooks
 
@@ -77,5 +80,5 @@ the other forms of `gh api` writes. See [Customize for a project](../how-to/cust
 
 ## Writing your own guard
 
-A stack pack can ship its own guard the same way `stack-nextjs-pnpm` does. Recipe:
+A stack pack can ship its own guard the same way `stack-typescript` does. Recipe:
 [Add a stack → Optional: a guard hook](../how-to/add-a-stack.md#optional-a-guard-hook).

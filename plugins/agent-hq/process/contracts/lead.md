@@ -52,11 +52,12 @@ Before every stop: update `resume.md` and commit.
 - **Facts** (relevant excerpts from research/design — the member reads no history)
 - **Invariants** of affected knowledge (verbatim, if known)
 - **Owned files / worktree / work dir** (`<worktree>/<git_subdir>` for a subproject) **/ branch / base**
-- **Stack skill** to load (resolved by `hq.py profile` for the repo the WP touches) and the repo `rules` files
+- **Stack skills** to load (all that `hq.py profile` resolves for the repo the WP touches, base first) and the repo
+  `rules` files
 - **How it is judged** (which gates, which review criteria)
 - **Do not** (explicit out-of-scope points)
 Spawn with `subagent_type: "agent-hq:<role>"` and the prompt
-"Brief: <work_root>/<team>/topics/<ID>-<slug>/packages/WP-NN.md. Load skill <stack skill>." plus at most 2–3 sentences
+"Brief: <work_root>/<team>/topics/<ID>-<slug>/packages/WP-NN.md. Load skills <stack skills, base first>." plus at most 2–3 sentences
 of context (model override from profile `[models]` if set). Start independent WPs in parallel in the same turn
 (max `limits.max_parallel_agents`). Run subagents whose result you need right away in the foreground.
 A project-defined role (`.claude/agents/<role>.md` in the project, spawned without the `agent-hq:` prefix) cannot

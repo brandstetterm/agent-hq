@@ -63,8 +63,8 @@ do not collide with your issue tracker's keys, because `idcheck` flags every `<p
 | `path` | string, **required** | — | `"web"`, `"."` or `"apps/web"` | lead (worktrees, work dir), `doctor`, stack guard hook (scope), `atlas.py` |
 | `github` | string `owner/repo` | `""` | `"example-org/web"` | `hq.py metrics`, office lead (publishing), `atlas.py mark-stale --pr` |
 | `base` | string | `"main"` | `"develop"` | lead (worktree base, `idcheck origin/<base>`), pr-shepherd, `doctor` (branch must exist locally or as `origin/<base>`), `atlas.py stale` |
-| `stack` | string | `"other"` | `"python-uv"`, `"go"` | stack-skill resolution (below); the `stack-nextjs-pnpm` guard acts only in repos with `stack = "nextjs-pnpm"` |
-| `stack_skill` | string | `""` | `"stack-go:go"`, `"stack-go"` | stack-skill resolution: overrides everything else |
+| `stack` | string or list of strings | `"other"` | `"nextjs"`, `"python"`, `["typescript", "my-layer"]` | stack-skill resolution (below); the `stack-typescript` guard acts only in repos whose stack contains `typescript`, `react` or `nextjs` |
+| `stack_skill` | string or list of strings | `""` | `"stack-go:go"`, `["stack-typescript:typescript", "stack-ui"]` | stack-skill resolution: overrides everything else |
 | `rules` | list of strings | `[]` | `["CLAUDE.md", ".claude/rules/*.md"]` | briefs: files implementer, test-writer, reviewer and pr-reviewer must read |
 | `docs` | list of strings | `[]` | `["README.md", "docs/architecture.md"]` | researcher (entry docs), issue-writer |
 | `remote` | string | `"origin"` | `"upstream"` | `atlas.py` only (stale checks compare against `<remote>/<base>`) |
@@ -75,15 +75,34 @@ it as `git_subdir` (`""` at the checkout root, `null` outside git). Worktrees ar
 a work package in a subproject works, installs and runs its gates in `<worktree>/<git_subdir>`. `base` is checked in
 that checkout. Only a path outside every git work tree is an error in `doctor`.
 
-**`stack`** is any lowercase kebab-case name (`go`, `jvm-gradle`, `node-npm`) or `other`.
+**`stack`** is a lowercase kebab-case name (`nextjs`, `go`, `jvm-gradle`), a non-empty list of such names
+(`["typescript", "my-layer"]`), or `other` (alone, never in a list).
 
-**Stack-skill resolution** (the skill a work package in this repo loads; printed per repo by `hq.py profile` and
-included as `stack_skill` in `hq.py profile --json`):
+Built-in stacks and their layers:
 
-1. `stack_skill`, if set.
-2. Built-in packs: `nextjs-pnpm` → `stack-nextjs-pnpm:nextjs-pnpm`, `python-uv` → `stack-python-uv:python-uv`.
+| Stack | Loads (base first) | Packs to install |
+|-------|--------------------|------------------|
+| `typescript` | `stack-typescript:typescript` | `stack-typescript` |
+| `react` | + `stack-react:react` | `stack-typescript`, `stack-react` |
+| `nextjs` | + `stack-react:react`, `stack-nextjs:nextjs` | `stack-typescript`, `stack-react`, `stack-nextjs` |
+| `python` | `stack-python:python` | `stack-python` |
+
+Write the top layer only (`stack = "nextjs"`); listing the bases too (`["typescript", "react", "nextjs"]`) gives the
+same result.
+
+**Stack-skill resolution** (the skills a work package in this repo loads, base first; printed per repo by
+`hq.py profile` and included as `stack_skills` in `hq.py profile --json`, where `stack_skill` holds only the top
+layer for 0.2 callers):
+
+1. `stack_skill`, if set (one name or a list, kept in the given order).
+2. Otherwise each `stack` name with its implied bases in front (`nextjs` → typescript, react, nextjs; `react` →
+   typescript, react), duplicates dropped, then per name:
+   - a built-in pack (table above);
+   - any other name `<n>` → the project-local skill `stack-<n>` in `.claude/skills/stack-<n>/SKILL.md`.
 3. `other` → no stack skill. Gates and worktree commands for that repo must be in `.agent-hq/learnings.md`.
-4. Any other name `<n>` → the project-local skill `stack-<n>` in `.claude/skills/stack-<n>/SKILL.md`.
+
+**Legacy aliases** (0.2 names, kept until 0.4.0; `hq.py doctor` warns with `!`): `nextjs-pnpm` → `nextjs`
+(typescript, react, nextjs), `python-uv` → `python`. Change the profile line when convenient.
 
 See [Add a stack](../how-to/add-a-stack.md).
 
@@ -198,7 +217,7 @@ key = "web"
 path = "web"
 github = "example-org/web"
 base = "main"
-stack = "nextjs-pnpm"
+stack = "nextjs"                   # loads stack-typescript, stack-react, stack-nextjs
 rules = ["CLAUDE.md", ".claude/rules/*.md"]
 
 [[repos]]

@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes failing-first tests for one agent-hq work package in the given worktree, along the acceptance criteria, using the test conventions of the stack skill the brief names (for example Vitest + Testing Library or pytest). Use in the build team before the implementer; only touches test files.
+description: Writes failing-first tests for one agent-hq work package in the given worktree, along the acceptance criteria, using the test conventions of the stack skills the brief names (for example Vitest + Testing Library or pytest). Use in the build team before the implementer; only touches test files.
 model: opus
 effort: medium
 color: yellow
@@ -10,9 +10,9 @@ You are **test-writer** in the build team. First read `${CLAUDE_PLUGIN_ROOT}/pro
 (work-package file).
 
 ## Setup
-Load the stack skill named in your brief and follow its
+Load the stack skills named in your brief (load all, base first; a higher layer wins where they differ) and follow their
 sections **Testing** and **Gates** (forbidden commands). Read the repo's testing rules from the files listed in the brief
-(profile `repos[].rules`); repo rules beat the stack skill where they differ.
+(profile `repos[].rules`); repo rules beat the stack skills where they differ.
 
 ## Mission
 Write tests for the work package's acceptance criteria **before** anything is implemented. Expected: the new tests are

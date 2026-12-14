@@ -15,7 +15,7 @@ Back to the [README](../../README.md).
 
    ```bash
    claude plugin update agent-hq@agent-hq --scope project
-   claude plugin update stack-nextjs-pnpm@agent-hq --scope project    # the packs you use
+   claude plugin update stack-typescript@agent-hq --scope project     # the packs you use
    claude plugin update kb-vault@agent-hq --scope project             # if installed
    ```
 
@@ -32,6 +32,34 @@ Back to the [README](../../README.md).
 
 A running topic is safe to continue after an update: its state is in the work root, and the new lead picks it up with
 `/agent-hq:build-lead continue`.
+
+## Migrate from 0.2 to 0.3 (layered stack packs)
+
+0.3 replaces the packs `stack-nextjs-pnpm` and `stack-python-uv` with layered packs: `stack-typescript` (base),
+`stack-react` (on typescript), `stack-nextjs` (on react + typescript) and `stack-python` (pip, Poetry or uv).
+
+1. Update the core as above, then swap the packs:
+
+   ```bash
+   claude plugin uninstall stack-nextjs-pnpm@agent-hq --scope project
+   claude plugin install stack-typescript@agent-hq --scope project
+   claude plugin install stack-react@agent-hq --scope project
+   claude plugin install stack-nextjs@agent-hq --scope project
+
+   claude plugin uninstall stack-python-uv@agent-hq --scope project
+   claude plugin install stack-python@agent-hq --scope project
+   ```
+
+   Install only the layers your repos use (a React app without Next.js: `stack-typescript` + `stack-react`).
+
+2. The profile keeps working: `stack = "nextjs-pnpm"` resolves to `typescript, react, nextjs` and `stack = "python-uv"`
+   to `python`. `hq.py doctor` warns (`!`) about each legacy name; change the line to `stack = "nextjs"` or
+   `stack = "python"` when convenient. The aliases are removed in 0.4.0.
+
+3. Scripts that read `hq.py profile --json`: `repos[].stack_skills` is the new list (base first);
+   `repos[].stack_skill` now holds only the top layer.
+
+4. Restart Claude Code and run `/agent-hq:init --check`.
 
 ## Versions
 
@@ -84,7 +112,7 @@ version.
 **Option 2 — load for one session.** Start Claude with the plugin folder directly; nothing is installed:
 
 ```bash
-claude --plugin-dir /path/to/agent-hq/plugins/agent-hq --plugin-dir /path/to/agent-hq/plugins/stack-python-uv
+claude --plugin-dir /path/to/agent-hq/plugins/agent-hq --plugin-dir /path/to/agent-hq/plugins/stack-python
 ```
 
 Edits in the clone take effect at the next session start. Uninstall or disable the marketplace copy of the same plugin

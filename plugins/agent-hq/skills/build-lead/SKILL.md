@@ -16,7 +16,7 @@ owner. Talk to them in the profile's `chat_language`. `hq.py` = `python3 ${CLAUD
 4. `<work_root>/build/resume.md` and `hq.py resume build` (instead of `board.md`)
 5. `<work_root>/build/inbox/` (file names only) and section "Build" in `<work_root>/me/tasks.md`
 
-Do not preload stack skills or knowledge; name the stack skill per WP in the brief. If the kb-vault plugin is installed
+Do not preload stack skills or knowledge; name the stack skills per WP in the brief. If the kb-vault plugin is installed
 (skill `kb-vault:kb-vault` available), look up knowledge per topic through it (process.md → "Knowledge base").
 
 ## 2. Evaluate the argument: `$ARGUMENTS`
@@ -40,8 +40,8 @@ Do not preload stack skills or knowledge; name the stack skill per WP in the bri
 | Code review | `agent-hq:reviewer` |
 | Draft PR, CI and bot rounds | `agent-hq:pr-shepherd` |
 | Milestone cleanup | `agent-hq:archivist` |
-Briefs name the stack skill that `hq.py profile` resolves for the repo the WP touches (`skill …` per repo; stack
-`other` has none: put gates and commands from `.agent-hq/learnings.md` into the brief). A change across repos gets one WP per repo, each with its own stack skill and gates (repo entries that share one git
+Briefs name all stack skills that `hq.py profile` resolves for the repo the WP touches (`skills …` per repo, base
+first; members load all, a higher layer wins where they differ; stack `other` has none: put gates and commands from `.agent-hq/learnings.md` into the brief). A change across repos gets one WP per repo, each with its own stack skills and gates (repo entries that share one git
 checkout share its worktree and branch: one PR, each WP in its own work dir `<worktree>/<git_subdir>`);
 check `review.contract_pairs` in the reviewer brief.
 
@@ -52,8 +52,8 @@ check `review.contract_pairs` in the reviewer brief.
   --minutes <m>`; commit per stop with `hq.py commit "<ID>: <state> — <short>"`.
 - Decisions as question cards in the chat (max 4 questions, recommendation first; no tool → numbered list), decision
   log in `design.md` (format `decision-round.md`).
-- Run the gates yourself (stack skill section Gates) — never "looks good" by eye. Handoff gates and
-  `hq.py idcheck <worktree> origin/<base>` before the first push. "Pre-PR review round" from the stack skill when profile `review.pre_pr_round = true`; run profile `review.extra_gates` with the gates.
+- Run the gates yourself (stack skills' section Gates) — never "looks good" by eye. Handoff gates and
+  `hq.py idcheck <worktree> origin/<base>` before the first push. "Pre-PR review round" from the stack skills when profile `review.pre_pr_round = true`; run profile `review.extra_gates` with the gates.
 - After the draft PR: subscribe the PR to a PR monitor tool if one is available (ToolSearch); otherwise check PR state
   at turn start. Never poll.
 - Independent WPs in parallel (max `limits.max_parallel_agents`, disjoint owned files). Subagents whose result you

@@ -63,8 +63,14 @@ claude plugin marketplace add brandstetterm/agent-hq
 
 # 2 · in your project root: core + the packs your repos need
 claude plugin install agent-hq@agent-hq --scope project
-claude plugin install stack-nextjs-pnpm@agent-hq --scope project    # and/or stack-python-uv
+claude plugin install stack-typescript@agent-hq --scope project     # any TypeScript repo
+claude plugin install stack-react@agent-hq --scope project          # + React UI (Vite or any bundler)
+claude plugin install stack-nextjs@agent-hq --scope project         # + Next.js
+claude plugin install stack-python@agent-hq --scope project         # Python (pip, Poetry or uv)
 ```
+
+Stack packs are layers and install together: `stack-nextjs` needs `stack-react` and `stack-typescript`,
+`stack-react` needs `stack-typescript`. A Next.js repo sets `stack = "nextjs"` and loads all three, base first.
 
 ```text
 # 3 · inside Claude Code, in the project
@@ -228,6 +234,12 @@ Yes. Each subproject gets its own entry with its own stack, e.g. `apps/web` and 
 ([Monorepos](docs/how-to/customize-for-a-project.md#monorepos)).
 </details>
 
+<details><summary><b>My repo uses several stacks, or a framework without a pack.</b></summary>
+
+`stack` takes a list, loaded base first: `stack = ["typescript", "my-layer"]` loads the built-in TypeScript pack and
+your project skill `stack-my-layer` on top ([Add a stack](docs/how-to/add-a-stack.md#build-on-a-built-in-base)).
+</details>
+
 <details><summary><b>How do I remove it?</b></summary>
 
 `claude plugin uninstall agent-hq@agent-hq` (and the stack packs), then delete `.agent-hq/`, the notes folder, the
@@ -238,7 +250,7 @@ agent-hq block in `CLAUDE.md` and the ask-first rules `init` added to `.claude/s
 
 | You want to … | Extension point | Guide |
 |---------------|-----------------|-------|
-| Use another tech stack (Go, Java, Flutter …) | A **stack skill** — project-local or as a pack | [Add a stack](docs/how-to/add-a-stack.md) |
+| Use another tech stack (Go, Java, Flutter …) or a framework layer on TypeScript | A **stack skill** — project-local or as a pack, alone or on a built-in base | [Add a stack](docs/how-to/add-a-stack.md) |
 | Add rules only this project needs | `.agent-hq/learnings.md` or the profile | [Customize for a project](docs/how-to/customize-for-a-project.md) |
 | Add a specialist role | An agent file in your project's `.claude/agents/` | [Add a role](docs/how-to/add-a-role.md) |
 | Change the process for everyone | A proposal from `/agent-hq:retro`, then a PR here | [Contributing](CONTRIBUTING.md) |
@@ -246,7 +258,8 @@ agent-hq block in `CLAUDE.md` and the ask-first rules `init` added to `.claude/s
 **A new stack in two minutes:** run `/agent-hq:new-stack go` in the project. It reads your lockfiles, test runner
 and CI, drafts `.claude/skills/stack-go/SKILL.md` with the seven required sections (Coding conventions, Testing,
 Gates, Worktree, Dev server, Pre-PR review round, Known pitfalls) and sets `stack = "go"` for that repo in the
-profile. When a second project needs it, move it into this repo as `plugins/stack-go`.
+profile. A framework on TypeScript or Python? Draft only the layer and keep the base:
+`stack = ["typescript", "my-layer"]`. When a second project needs it, move it into this repo as `plugins/stack-go`.
 
 ## When something goes wrong
 

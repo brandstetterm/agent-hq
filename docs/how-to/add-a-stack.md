@@ -4,7 +4,10 @@ How to give the team a stack skill for a toolchain that has no pack yet (Go, Rus
 one project, later as a pack in the marketplace. Back to the [README](../../README.md).
 
 A **stack skill** tells the roles how to code, test, gate, create worktrees and run dev servers in one toolchain. The
-lead names it in every brief; implementer, test-writer, reviewer, ui-verifier, pr-shepherd and archivist load it.
+lead names the repo's stack skills in every brief; implementer, test-writer, reviewer, ui-verifier, pr-shepherd and
+archivist load all of them, base first. Skills can be layers: a framework skill builds on a language skill (the
+built-in `stack-nextjs` builds on `stack-react`, which builds on `stack-typescript`), and your own skill can build on
+a built-in base too ([Build on a built-in base](#build-on-a-built-in-base)).
 Without one, a repo is `stack = "other"` and the gates have to live in `.agent-hq/learnings.md`.
 
 ## Path A: let `/agent-hq:new-stack` draft it
@@ -34,10 +37,11 @@ Use this for a toolchain the project already has, with lockfiles, CI and a READM
 5. Read the draft once. Fix every `<!-- unverified -->` line or delete it. A wrong gate command costs a review round
    on every work package.
 
-`/agent-hq:init` suggests this command for every stack it detects but cannot resolve: `go.mod` → `go`, `Cargo.toml`
-→ `rust`, `pom.xml` → `jvm-maven`, `build.gradle(.kts)` → `jvm-gradle`, `pubspec.yaml` → `flutter`, `package.json`
-with `package-lock.json` → `node-npm`, with `yarn.lock` → `node-yarn`, with `pnpm-lock.yaml` but no `next` dependency
-→ `node-pnpm`, `pyproject.toml` without `uv.lock` → `python-pip`. It never runs `new-stack` without asking.
+`/agent-hq:init` maps TypeScript repos to `typescript` / `react` / `nextjs` and Python repos to `python` (built-in
+packs, any package manager). It suggests this command for every stack it detects but cannot resolve: `go.mod` → `go`,
+`Cargo.toml` → `rust`, `pom.xml` → `jvm-maven`, `build.gradle(.kts)` → `jvm-gradle`, `pubspec.yaml` → `flutter`, and
+a JavaScript-only `package.json` if you choose a project stack (e.g. `node-npm`) over `typescript`. It never runs
+`new-stack` without asking.
 
 ## Path B: write it by hand from the template
 
@@ -91,20 +95,44 @@ library.").
 | `## Known pitfalls` | Short bullets of traps that cost time before: cache folders, generated files, migration heads, port collisions, mocks at the wrong import path. | everyone who loads the skill |
 
 Use placeholders the roles know: `<wt>` (the worktree), `<base>` (base branch from the brief), `<port>` (port from the
-brief), `<changed files>`. The two built-in packs are good models:
-`plugins/stack-python-uv/skills/python-uv/SKILL.md` and `plugins/stack-nextjs-pnpm/skills/nextjs-pnpm/SKILL.md`.
+brief), `<changed files>`. The built-in packs are good models: `plugins/stack-python/skills/python/SKILL.md` and
+`plugins/stack-typescript/skills/typescript/SKILL.md` for a base, `plugins/stack-react/skills/react/SKILL.md` for a
+layer.
 
 ## How the profile references a stack skill
 
-The lead resolves the skill per repo, in this order:
+`stack` is one name or a list of names. The lead resolves the skills per repo:
 
-1. `stack_skill`, if set — an exact skill name (`stack-go` for a project skill, `stack-go:go` for a plugin skill).
-2. A built-in pack: `nextjs-pnpm` → `stack-nextjs-pnpm:nextjs-pnpm`, `python-uv` → `stack-python-uv:python-uv`.
-3. `stack = "other"` → no stack skill.
-4. Any other `stack = "<n>"` → the project skill `stack-<n>` in `.claude/skills/stack-<n>/SKILL.md`.
+1. `stack_skill`, if set — one exact skill name or a list, base first (`stack-go` for a project skill, `stack-go:go`
+   for a plugin skill). It replaces everything below.
+2. Otherwise each stack name, with its implied bases added in front: `nextjs` → `typescript, react, nextjs`,
+   `react` → `typescript, react`. Duplicates are dropped; the order is base → top.
+3. Per name: a built-in pack — `typescript` → `stack-typescript:typescript`, `react` → `stack-react:react`,
+   `nextjs` → `stack-nextjs:nextjs`, `python` → `stack-python:python` — or else the project skill `stack-<n>` in
+   `.claude/skills/stack-<n>/SKILL.md`.
+4. `stack = "other"` → no stack skill (it cannot be combined with other names).
 
 So for a project skill, `stack = "go"` is enough. Set `stack_skill` only when the skill has another name or lives in a
-plugin. `hq.py profile` prints the result per repo (`· skill stack-go`), and the lead copies it into each brief.
+plugin. `hq.py profile` prints the result per repo (`· skills stack-typescript:typescript, stack-react:react`), and
+the lead copies all of them into each brief. Roles load them in that order; a higher layer wins where it differs.
+
+The 0.2 names `nextjs-pnpm` (→ `nextjs`) and `python-uv` (→ `python`) still resolve until 0.4.0; `hq.py doctor` warns.
+
+## Build on a built-in base
+
+A framework or house layer on TypeScript or Python does not need its own copy of the base. Write only what the layer
+changes and list the base in the profile:
+
+```toml
+[[repos]]
+key = "web"
+path = "web"
+stack = ["typescript", "my-layer"]   # loads stack-typescript:typescript, then .claude/skills/stack-my-layer
+```
+
+In the layer skill, state the base in the "Builds on:" line under the title (the template has it), keep all seven
+sections, and in sections the base already covers write only the differences (e.g. "Gates: as the base, plus
+`<extra check>`"). `/agent-hq:new-stack my-layer web` drafts a layer when a built-in pack covers the language.
 
 ## Verify with `hq.py doctor`
 
@@ -123,6 +151,9 @@ Possible results for the stack line:
 | `✗ … .claude/skills/stack-go/SKILL.md missing — run /agent-hq:new-stack go api` | `stack = "go"` but no project skill | Path A or B |
 | `! … plugin stack-go not installed — claude plugin install …` | `stack_skill` names a plugin skill that is not installed for this project | Install the plugin with `--scope project` |
 | `! no stack skill (stack other) — gates must be in .agent-hq/learnings.md` | `stack = "other"` | Add a stack skill, or keep the gates in learnings |
+| `! … legacy alias 'nextjs-pnpm' (removed in 0.4.0) — set stack = "nextjs" …` | A 0.2 stack name | Change the line in the profile |
+
+A repo with several skills gets one line per skill.
 
 Then try it on a small task: `/agent-hq:build-lead fast: <a small fix in that repo>`. Watch the first gate run: the
 lead runs exactly the commands of section Gates.
@@ -180,7 +211,7 @@ When a second project needs the same skill, move it into this marketplace repo (
 
 ## Optional: a guard hook
 
-A pack can ship a `PreToolUse` hook that blocks commands which hurt in this toolchain, like `stack-nextjs-pnpm`
+A pack can ship a `PreToolUse` hook that blocks commands which hurt in this toolchain, like `stack-typescript`
 blocks full test suites and repo-wide formatting. Copy its shape:
 
 - `hooks/hooks.json`:
@@ -207,14 +238,14 @@ blocks full test suites and repo-wide formatting. Copy its shape:
   `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "stack-go guard: …"}}`
   and exit 0. To allow, exit 0 with no output. **Fail open** on any error.
 - **Match commands, not text:** split the command at `;`, `&&`, `||`, `|`, `$(`, backticks; drop quoted strings and
-  heredoc bodies; skip `VAR=value` and wrappers like `sudo`/`env`. `guard_nextjs.py` has these helpers to copy.
+  heredoc bodies; skip `VAR=value` and wrappers like `sudo`/`env`. `guard_typescript.py` has these helpers to copy.
 - **Act only in your repos:** find the profile (env `AGENT_HQ_PROFILE`, else walk up from `cwd`, else from
-  `CLAUDE_PROJECT_DIR`) and act only when the command runs inside a `[[repos]]` path with your `stack`. Other repos
-  of the same project must not be affected.
+  `CLAUDE_PROJECT_DIR`) and act only when the command runs inside a `[[repos]]` path whose
+  `stack` (a name or a list) contains yours. Other repos of the same project must not be affected.
 - **Say what to do instead** in the deny message, and offer an override with the `AGENT_HQ_` prefix (for example
   `AGENT_HQ_ALLOW_FULL_SUITE=1`) that only the owner uses.
 - **Test it:** `hooks/test_guard_go.py` with `unittest`, feeding sample hook JSON, like
-  `plugins/stack-nextjs-pnpm/hooks/test_guard_nextjs.py`.
+  `plugins/stack-typescript/hooks/test_guard_typescript.py`.
 
 A project skill cannot ship a hook. For a project-only guard, add a `PreToolUse` hook to the project's
 `.claude/settings.json` instead, or promote the skill to a pack.

@@ -100,7 +100,7 @@ key = "web"
 path = "apps/web"
 github = "example-org/acme"
 base = "main"
-stack = "nextjs-pnpm"
+stack = "nextjs"
 rules = ["../../CLAUDE.md"]
 
 [[repos]]
@@ -108,7 +108,7 @@ key = "worker"
 path = "services/worker"
 github = "example-org/acme"
 base = "main"
-stack = "python-uv"
+stack = "python"
 ```
 
 - `/agent-hq:init` proposes these entries itself: it scans workspace members (`pnpm-workspace.yaml`, `package.json`

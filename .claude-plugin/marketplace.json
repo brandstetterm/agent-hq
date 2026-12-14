@@ -12,14 +12,24 @@
       "description": "Core: build/office leads, retro, init, 11 agent roles, process, hq.py, guardrail hooks."
     },
     {
-      "name": "stack-nextjs-pnpm",
-      "source": "./plugins/stack-nextjs-pnpm",
-      "description": "Stack knowledge for Next.js + pnpm + Vitest repos, plus a scoped-test guard."
+      "name": "stack-typescript",
+      "source": "./plugins/stack-typescript",
+      "description": "Base stack knowledge for any TypeScript repo, any package manager, plus a scoped-test guard."
     },
     {
-      "name": "stack-python-uv",
-      "source": "./plugins/stack-python-uv",
-      "description": "Stack knowledge for Python + uv + pytest + ruff repos."
+      "name": "stack-react",
+      "source": "./plugins/stack-react",
+      "description": "React UI layer on stack-typescript, for any bundler (e.g. Vite); install with stack-typescript."
+    },
+    {
+      "name": "stack-nextjs",
+      "source": "./plugins/stack-nextjs",
+      "description": "Next.js layer on stack-react and stack-typescript; install all three."
+    },
+    {
+      "name": "stack-python",
+      "source": "./plugins/stack-python",
+      "description": "Stack knowledge for Python repos with pip, Poetry or uv."
     },
     {
       "name": "kb-vault",

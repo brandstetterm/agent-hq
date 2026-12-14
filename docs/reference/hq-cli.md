@@ -261,10 +261,12 @@ Exit code `1` on hits, `0` with `idcheck: clean`.
 hq.py profile [--json]
 ```
 
-Prints the resolved profile, including the resolved stack skill per repo. A repo path inside a checkout shows
-`subproject <subdir> of <checkout>`, a path outside git `not in a git repo`. `--json` prints every key with defaults
-filled in, `stack_skill`, `git_root` and `git_subdir` per repo (both `null` outside git), and a `_resolved` block (profile path, project root, work root, absolute repo
-paths, leak pattern). Unlike the other commands, `profile` always needs a profile file.
+Prints the resolved profile, including all resolved stack skills per repo, base first (layers and legacy aliases
+expanded). A repo path inside a checkout shows `subproject <subdir> of <checkout>`, a path outside git
+`not in a git repo`. `--json` prints every key with defaults filled in, per repo `stack_skills` (list, base first),
+`stacks` (expanded stack names), `stack_skill` (the top layer only, kept for 0.2 callers; `null` for `other`),
+`git_root` and `git_subdir` (both `null` outside git), and a `_resolved` block (profile path, project root, work root,
+absolute repo paths, leak pattern). Unlike the other commands, `profile` always needs a profile file.
 
 ```console
 $ hq.py profile
@@ -274,8 +276,8 @@ owner:          Alex (chat en, PR en)
 work root:      /home/alex/shop/notes/work (git commits: on)
 ids:            build=B, office=O
 github org:     example-org
-repo web       /home/alex/shop/web · example-org/web · base main · stack nextjs-pnpm · skill stack-nextjs-pnpm:nextjs-pnpm
-repo api       /home/alex/shop/api · example-org/api · base main · stack go · skill stack-go
+repo web       /home/alex/shop/web · example-org/web · base main · stack nextjs · skills stack-typescript:typescript, stack-react:react, stack-nextjs:nextjs
+repo api       /home/alex/shop/api · example-org/api · base main · stack go · skills stack-go
 worktrees:      /home/alex/shop/.worktrees
 protected ports: 3000, 8080
 ui check:       on (design source none)
@@ -286,10 +288,11 @@ ask first:      gh pr comment; gh pr review; gh issue create; gh issue comment; 
 standing ok:    push own draft PR branch; fix pushes to own draft PRs; CI rerun; archive after merge
 ```
 
-A repo with `stack = "other"` shows `skill — (gates in learnings.md)`. A subproject line looks like:
+A repo with `stack = "other"` shows `skills — (gates in learnings.md)`; a list shows as `stack typescript, my-layer`;
+a legacy alias shows as written (`stack nextjs-pnpm · skills stack-typescript:typescript, stack-react:react, stack-nextjs:nextjs`). A subproject line looks like:
 
 ```text
-repo web       /home/alex/shop/apps/web · subproject apps/web of /home/alex/shop · example-org/shop · base main · stack nextjs-pnpm · skill stack-nextjs-pnpm:nextjs-pnpm
+repo web       /home/alex/shop/apps/web · subproject apps/web of /home/alex/shop · example-org/shop · base main · stack nextjs · skills stack-typescript:typescript, stack-react:react, stack-nextjs:nextjs
 ```
 
 ## `doctor`
@@ -308,7 +311,7 @@ line is `✗`. `/agent-hq:init --check` runs exactly this and reports the result
 | Work root git (`[work] git = true`) | the work root is not inside a git work tree, or the repo it is in ignores it (`git check-ignore`; hint: `git init -b main` in the work root for an own notes repo, or un-ignore it to track the notes in the product repo) | — |
 | Repos | none in the profile | — |
 | Per repo: path | path missing or not inside any git work tree; `base` exists neither locally nor as `origin/<base>` in the checkout the path belongs to | — |
-| Per repo: stack skill | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md") |
+| Per repo: stack skills (one line each) | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md"); a legacy alias `nextjs-pnpm` / `python-uv` (names the replacement, removed in 0.4.0) |
 | `gh` | — | not on PATH, or `gh auth status` fails |
 | `git` | not on PATH | `user.name` / `user.email` not set |
 | Worktree dir | — | inside the project's git repo but not ignored (hint: `.git/info/exclude`, local, or `.gitignore`, shared) |
@@ -327,7 +330,9 @@ $ hq.py doctor
 ✓ work root /home/alex/shop/notes/work
 ✓ work root /home/alex/shop/notes/work is its own git repository
 ✓ repo web: /home/alex/shop/web (base main)
-✓ repo web: stack nextjs-pnpm → stack-nextjs-pnpm:nextjs-pnpm (plugin stack-nextjs-pnpm installed)
+✓ repo web: stack nextjs → stack-typescript:typescript (plugin stack-typescript installed)
+✓ repo web: stack nextjs → stack-react:react (plugin stack-react installed)
+✓ repo web: stack nextjs → stack-nextjs:nextjs (plugin stack-nextjs installed)
 ✓ repo api: /home/alex/shop/api (base main)
 ✗ repo api: stack go → stack-go: .claude/skills/stack-go/SKILL.md missing — run /agent-hq:new-stack go api
 ✓ gh CLI authenticated

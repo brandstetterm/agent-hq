@@ -49,11 +49,18 @@ PROFILE_FILE = "profile.toml"
 ENV_PROFILE = "AGENT_HQ_PROFILE"
 TEAMS = ("build", "office")
 STACK_OTHER = "other"
-# built-in stack packs of this marketplace: stack name -> skill name (spec: open stacks §1)
+# built-in stack packs of this marketplace: stack name -> skill name (CONVENTIONS §7)
 BUILTIN_STACK_SKILLS = {
-    "nextjs-pnpm": "stack-nextjs-pnpm:nextjs-pnpm",
-    "python-uv": "stack-python-uv:python-uv",
+    "typescript": "stack-typescript:typescript",
+    "react": "stack-react:react",
+    "nextjs": "stack-nextjs:nextjs",
+    "python": "stack-python:python",
 }
+# layering: a stack implies its base stacks, which load first (nextjs -> react -> typescript)
+STACK_IMPLIES = {"react": ("typescript",), "nextjs": ("react",)}
+# legacy stack names (0.2): kept for one minor version, `hq.py doctor` warns; name -> replacement stack
+LEGACY_STACK_ALIASES = {"nextjs-pnpm": "nextjs", "python-uv": "python"}
+LEGACY_REMOVED_IN = "0.4.0"
 STACK_NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SKILL_NAME_RE = re.compile(r"[A-Za-z0-9][\w.-]*(?::[A-Za-z0-9][\w.-]*)?")
 
@@ -237,12 +244,17 @@ class Profile:
                 best, depth = r, len(rp.parts)
         return best
 
-    def stack_skill(self, key_or_repo: Any) -> Optional[str]:
-        """Resolved stack skill name of a repo (key or repo dict), None for `other`."""
+    def stack_skills(self, key_or_repo: Any) -> list[str]:
+        """Resolved stack skills of a repo (key or repo dict), base first; empty for `other`."""
         r = self.repo(key_or_repo) if isinstance(key_or_repo, str) else key_or_repo
         if r is None:
             raise ProfileError(f"unknown repo '{key_or_repo}'")
-        return resolve_stack_skill(r)["skill"]
+        return resolve_stack_skills(r)["skills"]
+
+    def stack_skill(self, key_or_repo: Any) -> Optional[str]:
+        """Top (last) resolved stack skill of a repo, None for `other`. Kept for 0.2 callers; use stack_skills."""
+        skills = self.stack_skills(key_or_repo)
+        return skills[-1] if skills else None
 
     def id_prefix(self, team: str) -> str:
         if team not in TEAMS:
@@ -277,7 +289,10 @@ class Profile:
     def to_json(self) -> dict[str, Any]:
         out = copy.deepcopy(self.data)
         for r in out["repos"]:
-            r["stack_skill"] = resolve_stack_skill(r)["skill"]
+            res = resolve_stack_skills(r)
+            r["stack_skills"] = res["skills"]
+            r["stack_skill"] = res["skills"][-1] if res["skills"] else None  # top layer; kept for 0.2 callers
+            r["stacks"] = res["stacks"]
             top, sub = self.git_location(r)
             r["git_root"] = str(top) if top else None
             r["git_subdir"] = sub
@@ -318,19 +333,58 @@ def local_stack_skill(stack: str) -> str:
     return f"stack-{stack}"
 
 
-def resolve_stack_skill(repo: dict[str, Any]) -> dict[str, Any]:
-    """Which skill a WP in this repo loads (spec: open stacks §1). Returns
-    {"skill": name or None, "kind": "explicit" | "builtin" | "none" | "local", "stack": stack}.
-    Order: `stack_skill` if set → built-in pack → `other` (no skill) → project-local `stack-<name>`."""
-    stack = repo.get("stack") or STACK_OTHER
-    explicit = (repo.get("stack_skill") or "").strip()
+def _as_list(v: Any) -> list[str]:
+    if v is None:
+        return []
+    return [v] if isinstance(v, str) else list(v)
+
+
+def stack_names(repo: dict[str, Any]) -> list[str]:
+    """The `stack` value of a repo as a list (a string becomes a one-element list; empty means `other`)."""
+    names = [n for n in _as_list(repo.get("stack")) if n]
+    return names or [STACK_OTHER]
+
+
+def expand_stacks(names: list[str]) -> list[str]:
+    """Legacy aliases replaced, implied base stacks added before each layer, duplicates dropped (base → top)."""
+    out: list[str] = []
+
+    def add(n: str) -> None:
+        for base in STACK_IMPLIES.get(n, ()):
+            add(base)
+        if n not in out:
+            out.append(n)
+
+    for n in names:
+        if n != STACK_OTHER:
+            add(LEGACY_STACK_ALIASES.get(n, n))
+    return out
+
+
+def resolve_stack_skills(repo: dict[str, Any]) -> dict[str, Any]:
+    """Which skills a WP in this repo loads, base first (CONVENTIONS §7). Returns
+    {"skills": [names], "entries": [{"skill", "kind", "stack"}], "stacks": [expanded stack names],
+     "kind": "explicit" | "resolved" | "none", "legacy": {alias: replacement}}.
+    `stack_skill` (string or list) overrides everything; else per expanded stack name: built-in pack, or the
+    project-local skill `stack-<name>`; `other` alone loads no skill. Entry kinds: explicit | builtin | local."""
+    names = stack_names(repo)
+    legacy = {n: LEGACY_STACK_ALIASES[n] for n in names if n in LEGACY_STACK_ALIASES}
+    stacks = expand_stacks(names)
+    explicit = [x.strip() for x in _as_list(repo.get("stack_skill")) if x and x.strip()]
     if explicit:
-        return {"skill": explicit, "kind": "explicit", "stack": stack}
-    if stack in BUILTIN_STACK_SKILLS:
-        return {"skill": BUILTIN_STACK_SKILLS[stack], "kind": "builtin", "stack": stack}
-    if stack == STACK_OTHER:
-        return {"skill": None, "kind": "none", "stack": stack}
-    return {"skill": local_stack_skill(stack), "kind": "local", "stack": stack}
+        entries = [{"skill": sk, "kind": "explicit", "stack": None} for sk in dict.fromkeys(explicit)]
+        kind = "explicit"
+    else:
+        entries = [{"skill": BUILTIN_STACK_SKILLS[n], "kind": "builtin", "stack": n} if n in BUILTIN_STACK_SKILLS
+                   else {"skill": local_stack_skill(n), "kind": "local", "stack": n} for n in stacks]
+        kind = "resolved" if entries else "none"
+    return {"skills": [e["skill"] for e in entries], "entries": entries, "stacks": stacks, "kind": kind,
+            "legacy": legacy}
+
+
+def stack_label(repo: dict[str, Any]) -> str:
+    """The `stack` value as written in the profile, for display: `nextjs` or `typescript, react`."""
+    return ", ".join(stack_names(repo))
 
 
 def local_skill_file(project_root: Path, skill: str) -> Path:
@@ -388,11 +442,21 @@ def _validate(d: dict[str, Any]) -> None:
                 errors.append(f"{label}: duplicate key '{k}'")
             seen.add(k)
             label = f"[[repos]] {k}"
-        if "stack" in r and (not isinstance(r["stack"], str) or not STACK_NAME_RE.fullmatch(r["stack"])):
-            errors.append(f"{label}: stack must be a lowercase kebab-case name (e.g. go, jvm-gradle) or other")
+        if "stack" in r:
+            st = r["stack"]
+            names = [st] if isinstance(st, str) else st
+            if not isinstance(names, list) or not names \
+                    or not all(isinstance(n, str) and STACK_NAME_RE.fullmatch(n) for n in names):
+                errors.append(f"{label}: stack must be a lowercase kebab-case name (e.g. go, jvm-gradle), a "
+                              f"non-empty list of such names (e.g. [\"typescript\", \"react\"]) or other")
+            elif STACK_OTHER in names and len(names) > 1:
+                errors.append(f"{label}: stack other cannot be combined with other stacks")
         sk = r.get("stack_skill")
-        if sk is not None and (not isinstance(sk, str) or (sk and not SKILL_NAME_RE.fullmatch(sk))):
-            errors.append(f"{label}: stack_skill must be a skill name like stack-go or my-plugin:go")
+        sks = [sk] if isinstance(sk, str) else sk
+        if sk is not None and (not isinstance(sks, list)
+                               or not all(isinstance(x, str) and (not x or SKILL_NAME_RE.fullmatch(x)) for x in sks)):
+            errors.append(f"{label}: stack_skill must be a skill name like stack-go or my-plugin:go, "
+                          f"or a list of them")
         for key in ("rules", "docs"):
             if key in r and not isinstance(r[key], list):
                 errors.append(f"{label}: {key} must be a list")

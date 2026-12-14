@@ -23,6 +23,8 @@ else ask which repo in the question card of step 4.
 - `README*`, `CONTRIBUTING*`, `Makefile`/`justfile`/task runner files: dev, test and run commands.
 - Existing `CLAUDE.md`, `AGENTS.md`, `.claude/rules/*` (do not copy them; the skill points to repo rules instead).
 - Existing `.claude/skills/stack-<name>/SKILL.md`: if present, you will propose changes, not a new file.
+- Does a built-in pack (`typescript`, `react`, `nextjs`, `python`) already cover the base language? Then draft only
+  the layer on top of it (see step 5.2) and fill the template's "Builds on:" line.
 
 ## 3. Draft
 Start from `${CLAUDE_PLUGIN_ROOT}/templates/stack-pack/SKILL.md`. Set frontmatter `name: stack-<name>` and description
@@ -44,6 +46,9 @@ commands only, and drop the marker from each that passes; report failures instea
    and ask again.
 2. In `.agent-hq/profile.toml` set `stack = "<name>"` in that repo's `[[repos]]` block; change nothing else (edit the
    one line, keep comments and order). Leave `stack_skill` unset (the project-local skill resolves by name).
+   A skill that builds on a built-in base (e.g. a framework layer on TypeScript) keeps the base in the profile,
+   `stack = ["typescript", "<name>"]`, states the base in its "Builds on:" line and repeats none of the base's
+   content; roles load the base first.
 3. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py doctor` and report its line for the repo (should be ✓).
 
 ## 6. Close (chat, ≤ 8 lines)
