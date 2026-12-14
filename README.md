@@ -129,6 +129,23 @@ my-project/
 ✎ you edit · ⚑ the team writes · ⚙ generated — don't edit by hand. The work folder is a valid
 [Obsidian](https://obsidian.md) vault (plain links, no plugins); any editor works.
 
+### How the team keeps notes
+
+Every step leaves a file, so nothing lives only in a chat. A fresh session continues from `resume.md`, you see what
+waits on you in `Desk.md`, and the archive keeps the metrics `/agent-hq:retro` learns from. Subagents write their
+result to a file and hand the lead only a short summary (≤ 15 lines), so the lead's context stays small.
+
+| Moment | File | Written by |
+|--------|------|------------|
+| A task arrives | `board.md` (Backlog), new folder `topics/B-014-…/` from the templates | lead via `hq.py` |
+| Research | `research.md`: facts, affected files, risks, open questions | researcher |
+| Expert panel | `expert-panel.md`: one perspective per role, with evidence | lead (roles), experts |
+| Decision round | decision log in `design.md`: question, options, your answer | lead |
+| Design | `design.md` revision, one brief per work package in `packages/WP-01.md` | lead |
+| Review | `ledger.md`: every finding with its decision; later rounds never reverse it | lead, from reviewer findings |
+| Every step and stop | `timelog.md` (topic and team), `resume.md`, `Desk.md` | lead via `hq.py` |
+| Done | `archive/B-014-….md`: decisions, PR links, metrics, follow-ups | archivist |
+
 ## The building blocks
 
 | Block | Lives in | What it does at runtime |
