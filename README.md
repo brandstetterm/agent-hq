@@ -4,7 +4,7 @@
 lead session runs the work through research, decisions, tests-first code, gates, review and a draft PR, with eleven
 specialist subagents.
 
-![agent-hq: core plugin, stack packs, kb-vault and your project](docs/img/overview.png)
+![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 profile and notes in your repo](docs/img/overview.png)
 
 ## In 60 seconds
 

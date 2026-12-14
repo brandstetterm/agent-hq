@@ -51,6 +51,26 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .t-kb{background:var(--kb);color:#fff}
 .t-proj{background:#f2f3f5;color:#111318;border:2px dashed var(--proj)}
 .t-proj li{background:#e3f6f2;color:#0b5f53}
+.A .recipe{display:flex;flex-direction:column;justify-content:center;gap:0;position:relative;z-index:1}
+.step{display:flex;gap:16px;align-items:flex-start;border-radius:16px;padding:16px 20px}
+.step .num{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;background:rgba(255,255,255,.22)}
+.step small{display:block;font-size:13px;font-weight:600;opacity:.85}
+.step h3{font-size:21px;font-weight:700;display:flex;align-items:center;gap:10px;margin-top:3px}
+.step ul{margin:10px 0 0;padding:0;list-style:none;font-size:14px;display:flex;flex-wrap:wrap;gap:6px}
+.step li{background:rgba(255,255,255,.18);padding:3px 9px;border-radius:999px}
+.step .body{flex:1}
+.s-core{background:var(--core);color:#fff}
+.s-stack{background:var(--next);color:#fff}
+.s-proj{background:#f2f3f5;color:#111318;border:2px dashed var(--proj)}
+.s-proj .num{background:var(--proj);color:#fff}
+.s-proj li{background:#e3f6f2;color:#0b5f53}
+.s-proj li.opt-kb{background:#ede8ff;color:#5a3fd6}
+.opts{display:flex;align-items:center;gap:10px;margin-top:10px}
+.opt{flex:1;background:rgba(255,255,255,.16);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.35}
+.opt .mono{font-size:13px;white-space:nowrap}
+.opt span.ex{display:block;font-size:12.5px;opacity:.8;margin-top:1px}
+.or{font-size:13px;opacity:.85;font-weight:600}
+.plus{align-self:center;font-size:22px;font-weight:800;color:#6f7685;line-height:1;margin:5px 0}
 .A .glow{position:absolute;inset:auto -120px -160px auto;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,54,.28),transparent 65%);pointer-events:none}
 
 /* B */
@@ -159,13 +179,21 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
    <p>A lead session runs research, decisions, tests-first code, gates, review and a draft PR. You stay the product owner, in chat.</p>
    <div class="cmd mono"><i>$</i> claude plugin marketplace add brandstetterm/agent-hq<br><i>$</i> claude plugin install agent-hq@agent-hq<br><i>›</i> /agent-hq:init</div>
   </div>
-  <div class="stack">
-   <div class="tile t-core"><small>core plugin</small><h3><svg class="i" style="width:26px;height:26px"><use href="#layers"/></svg>agent-hq</h3>
-    <ul><li>build-lead</li><li>office-lead</li><li>retro</li><li>init</li><li>11 agent roles</li><li>process</li><li>hq.py</li><li>guardrails</li></ul></div>
-   <div class="tile t-next"><small>stack pack</small><h3><svg class="i"><use href="#code"/></svg>nextjs-pnpm</h3><ul><li>vitest</li><li>gates</li><li>worktrees</li></ul></div>
-   <div class="tile t-py"><small>stack pack</small><h3><svg class="i"><use href="#code"/></svg>python-uv</h3><ul><li>pytest</li><li>ruff</li><li>alembic</li></ul></div>
-   <div class="tile t-kb"><small>optional</small><h3><svg class="i"><use href="#book"/></svg>kb-vault</h3><ul><li>feature atlas</li><li>ADRs</li><li>invariants</li></ul></div>
-   <div class="tile t-proj"><small style="color:#0b7d6d">your project</small><h3><svg class="i" style="color:#10b39b"><use href="#folder"/></svg>profile + notes</h3><ul><li>profile.toml</li><li>work/*.md</li><li>learnings</li></ul></div>
+  <div class="recipe">
+   <div class="step s-core"><div class="num">1</div><div class="body">
+    <small>core plugin · same in every project</small>
+    <h3><svg class="i"><use href="#layers"/></svg>agent-hq — the workflow</h3>
+    <ul><li>build-lead</li><li>office-lead</li><li>retro</li><li>11 agent roles</li><li>process</li><li>guardrails</li></ul></div></div>
+   <div class="plus">+</div>
+   <div class="step s-stack"><div class="num">2</div><div class="body">
+    <small>stack skill · how to test, lint and run your code</small>
+    <h3><svg class="i"><use href="#code"/></svg>your tech stack</h3>
+    <div class="opts"><div class="opt"><b>install</b> a ready-made pack<span class="ex">e.g. Next.js + pnpm, Python + uv</span></div><div class="or">or</div><div class="opt"><b>create</b> your own for any language<span class="ex mono">/agent-hq:new-stack</span></div></div></div></div>
+   <div class="plus">+</div>
+   <div class="step s-proj"><div class="num">3</div><div class="body">
+    <small>your project · written by /agent-hq:init</small>
+    <h3><svg class="i"><use href="#folder"/></svg>profile + notes in your repo</h3>
+    <ul><li>profile.toml</li><li>notes/work/*.md</li><li>learnings</li><li class="opt-kb">optional: kb-vault</li></ul></div></div>
   </div>
   <div class="glow"></div>
  </div></div>
