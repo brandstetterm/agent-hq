@@ -11,7 +11,7 @@ Markdown in your repo. Extracted from a process that was sharpened on a producti
 [![CI](https://github.com/brandstetterm/agent-hq/actions/workflows/ci.yml/badge.svg)](https://github.com/brandstetterm/agent-hq/actions/workflows/ci.yml)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff5a36)
 
-![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 profile and notes in your repo](docs/img/overview.png)
+![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 your project's memory: decisions, research, review ledger, archive and learnings as Markdown in your repo](docs/img/overview.png)
 
 ## Why agent-hq
 
@@ -132,6 +132,34 @@ lead  Design rev 2 → 2 work packages. WP-01 test-writer: 6 failing tests.
 
 </details>
 
+## Your project's memory
+
+The pull request is half of what you get. The other half is a written record of **why** the code looks the way it
+does: what was researched, which options were on the table, what you decided, what the reviewer found and what was
+left for later. It is committed next to the code, so it is still there in six months — for you, for a new teammate
+and for the next session.
+
+- **Decisions with their reasons**, not only the result: every question card, its options and your answer.
+- **Nothing lives only in a chat.** Subagents write their result to a file and hand the lead a short summary
+  (≤ 15 lines). A fresh session continues from `resume.md`; you see what waits on you in `Desk.md`.
+- **One archive note per topic**, linked to its PR: decisions, metrics, follow-ups.
+- **The team learns.** `/agent-hq:retro` reads the archive and turns repeated corrections into rules you approve
+  (`learnings.md`), so the same mistake is not made twice.
+
+It is plain Markdown in your repo — no database, no service. Search it with `grep`, open it as an
+[Obsidian](https://obsidian.md) vault, review it in a pull request. Which step writes what:
+
+| Moment | File | Written by |
+|--------|------|------------|
+| A task arrives | `board.md` (Backlog), new folder `topics/B-014-…/` from the templates | lead via `hq.py` |
+| Research | `research.md`: facts, affected files, risks, open questions | researcher |
+| Expert panel | `expert-panel.md`: one perspective per role, with evidence | lead (roles), experts |
+| Decision round | decision log in `design.md`: question, options, your answer | lead |
+| Design | `design.md` revision, one brief per work package in `packages/WP-01.md` | lead |
+| Review | `ledger.md`: every finding with its decision; later rounds never reverse it | lead, from reviewer findings |
+| Every step and stop | `timelog.md` (topic and team), `resume.md`, `Desk.md` | lead via `hq.py` |
+| Done | `archive/B-014-….md`: decisions, PR links, metrics, follow-ups | archivist |
+
 ## What gets created in your project
 
 ![Every folder and Markdown file init creates; the work folder opens as an Obsidian vault](docs/img/init-files.png)
@@ -161,23 +189,6 @@ my-project/
 
 ✎ you edit · ⚑ the team writes · ⚙ generated — don't edit by hand. The work folder is a valid
 [Obsidian](https://obsidian.md) vault (plain links, no plugins); any editor works.
-
-### How the team keeps notes
-
-Every step leaves a file, so nothing lives only in a chat. A fresh session continues from `resume.md`, you see what
-waits on you in `Desk.md`, and the archive keeps the metrics `/agent-hq:retro` learns from. Subagents write their
-result to a file and hand the lead only a short summary (≤ 15 lines), so the lead's context stays small.
-
-| Moment | File | Written by |
-|--------|------|------------|
-| A task arrives | `board.md` (Backlog), new folder `topics/B-014-…/` from the templates | lead via `hq.py` |
-| Research | `research.md`: facts, affected files, risks, open questions | researcher |
-| Expert panel | `expert-panel.md`: one perspective per role, with evidence | lead (roles), experts |
-| Decision round | decision log in `design.md`: question, options, your answer | lead |
-| Design | `design.md` revision, one brief per work package in `packages/WP-01.md` | lead |
-| Review | `ledger.md`: every finding with its decision; later rounds never reverse it | lead, from reviewer findings |
-| Every step and stop | `timelog.md` (topic and team), `resume.md`, `Desk.md` | lead via `hq.py` |
-| Done | `archive/B-014-….md`: decisions, PR links, metrics, follow-ups | archivist |
 
 ## How it compares
 
