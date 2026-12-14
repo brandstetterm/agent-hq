@@ -1,36 +1,60 @@
 # agent-hq
 
-**Your agent team for Claude Code, installable in any project.** You stay the product owner and answer in chat; a
-lead session runs the work through research, decisions, tests-first code, gates, review and a draft PR, with eleven
-specialist subagents.
+**Stop babysitting Claude Code. You make the calls — a team of agents delivers a tested draft PR, checked by an independent reviewer agent.**
+
+agent-hq turns your Claude Code session into a team lead. It runs each task through research, your decisions,
+tests-first code, gates and an independent review, using eleven specialist subagents, and keeps the whole trail as
+Markdown in your repo. Extracted from a process that was sharpened on a production web app.
+
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/brandstetterm/agent-hq)](https://github.com/brandstetterm/agent-hq/releases)
+![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff5a36)
 
 ![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 profile and notes in your repo](docs/img/overview.png)
+
+## Why agent-hq
+
+A single Claude Code session plans, codes, tests and grades its own work. That is fast for small things. On real
+features it is where things go wrong:
+
+| | One Claude Code session | agent-hq |
+|---|---|---|
+| **Who checks the code** | The agent that wrote it | An independent, read-only reviewer with a fixed definition of a blocker |
+| **"Tests pass"** | The agent says so | The lead runs lint, types and the tests of the change itself; the full suite runs in CI on the draft PR |
+| **Tests** | Written after the code, if at all | Written first, by a different agent, from the acceptance criteria |
+| **Decisions** | Made on the fly, buried in the chat | Asked as question cards with a recommendation, logged, never silently reverted |
+| **Your job** | Steer every step, correct the same mistakes again | Answer decisions and review a draft PR — two planned stops per task |
+| **After a context reset** | A compacted summary of the chat | Every decision and finding is a committed file; a fresh session continues from `resume.md` |
+| **Guardrails** | The permission rules you set up yourself | Prebuilt hooks block `--no-verify`, merges, killing your dev server, unlimited review-bot fix rounds |
+| **Learning** | A `CLAUDE.md` you maintain by hand | Metrics per task; `/agent-hq:retro` proposes rules from the corrections you had to repeat |
+
+**From production use:** over ten weeks on a production web app, the process finished 99 build topics and 14
+office items (PR reviews, issue writing, governance). 80 of the 99 topics ended in a merged pull request; the rest
+were research, triage or deliberately handed elsewhere. The process itself went through 11 versions in that time,
+5 of them from retrospective rounds.
+
+### Is it for you?
+
+**A good fit** if you build features and fix bugs in a codebase where quality matters, and you would rather review
+a draft PR than watch a terminal.
+
+**Not the right tool** for one-line fixes (just ask Claude, or use `fast:`), throwaway prototypes, or a tight token
+budget: a full task runs several subagents and costs more than one session. It needs Claude Code.
 
 ## In 60 seconds
 
 | You type | The team does | You get |
 |----------|---------------|---------|
 | `/agent-hq:build-lead Add CSV export to the reports page` | Researches the code, asks you 1–4 decisions as question cards, writes failing tests, implements, runs lint/types/tests itself, has an independent reviewer check the diff | A **draft PR** with a "Review focus" card, and the whole trail as Markdown notes in your repo |
-| `/agent-hq:office-lead review PR #482` | Reads the PR against your rules and known invariants | A verdict and inline comment drafts — posted only after your "yes" |
+| `/agent-hq:office-lead review PR #482` | The back office (colleagues' PRs, issue drafts, CI triage): reads the PR against your rules and known invariants | A verdict and inline comment drafts — posted only after your "yes" |
 | `/agent-hq:retro` | Reads metrics and the corrections you had to repeat | Up to five process changes for you to approve |
 
-Nothing leaves your machine without your explicit yes: no comments, no issues, no merges. The only standing
-approvals are pushing the team's own draft-PR branch and re-running CI.
-
-## What do you want to do?
-
-| Goal | Start here |
-|------|------------|
-| Build a feature or fix a bug | [`/agent-hq:build-lead <task>`](#how-a-task-runs) |
-| Review a colleague's PR, draft an issue, check CI health | `/agent-hq:office-lead <task>` |
-| Set agent-hq up in a project | [Quickstart](#quickstart) |
-| Use a tech stack that has no pack yet | [Add a stack](docs/how-to/add-a-stack.md) — or run `/agent-hq:new-stack` |
-| Keep long-term product knowledge next to the code | [kb-vault](docs/how-to/use-kb-vault.md) |
-| Understand why it works this way | [Explanation](docs/explanation/why-agent-hq.md) |
+Nothing is published in your name without your yes: no comments, reviews, issues or merges. The team may push its
+own draft-PR branch and re-run CI.
 
 ## Quickstart
 
-Requirements: Claude Code, `git`, `gh` (logged in), Python ≥ 3.9. 
+Requirements: Claude Code, `git`, `gh` (logged in), Python ≥ 3.9 for the bundled `hq.py` helper.
 
 ```bash
 # 1 · once per machine
@@ -46,7 +70,7 @@ claude plugin install stack-nextjs-pnpm@agent-hq --scope project    # and/or sta
 /agent-hq:init
 ```
 
-`init` detects your repos and stacks, asks three questions (your name, chat language, where notes live) and writes
+`init` detects your repos (or the subprojects of a monorepo) and their stacks, asks a few questions (your name, chat language, where notes live) and writes
 the files below. It never overwrites anything and is safe to re-run.
 
 ```text
@@ -54,16 +78,18 @@ the files below. It never overwrites anything and is safe to re-run.
 /agent-hq:init --check        ✓ profile valid · ✓ work root writable · ✓ stack skills installed for web, api
 ```
 
-Then give the team its first task: `/agent-hq:build-lead fast: fix the typo in the footer`.
+Smoke-test the setup with a small job (`/agent-hq:build-lead fast: <small fix>`), then give the team a real feature:
+`/agent-hq:build-lead <feature or issue URL>`.
 
-## How a task runs
+## How it works
 
 ![You chat with the lead; the lead delegates one work package at a time to the build or office team](docs/img/team.png)
 
 The **lead** is your Claude session after `/agent-hq:build-lead`. It never writes product code. It cuts the work into
 work packages (one subagent, one job, its own files), runs the deterministic gates itself and keeps the notes. It
 stops at exactly two places: when it needs a **decision** from you and when a **draft PR is ready**. `fast:` skips
-research and decisions for small, clear jobs; gates and review always run.
+research and decisions for small, clear jobs; gates and review always run. Every part and role:
+[Building blocks](docs/reference/building-blocks.md).
 
 ![The build loop: twelve steps by lead, subagents and you](docs/img/build-loop.png)
 
@@ -120,7 +146,7 @@ my-project/
     │   ├── timelog.md      ⚙ hq.py one row per finished topic
     │   ├── inbox/                  incoming work, one file each
     │   ├── topics/B-014-csv-export/
-    │   │   ├── research.md  design.md  ledger.md  expert-panel.md
+    │   │   ├── research.md  design.md  ledger.md  expert-panel.md  timelog.md
     │   │   └── packages/WP-01.md   the brief one subagent works from
     │   └── archive/                finished topics with metrics
     └── .gitignore                  screenshots, logs and exports stay local
@@ -146,37 +172,65 @@ result to a file and hand the lead only a short summary (≤ 15 lines), so the l
 | Every step and stop | `timelog.md` (topic and team), `resume.md`, `Desk.md` | lead via `hq.py` |
 | Done | `archive/B-014-….md`: decisions, PR links, metrics, follow-ups | archivist |
 
-## The building blocks
+## How it compares
 
-| Block | Lives in | What it does at runtime |
-|-------|----------|-------------------------|
-| **Lead skills** | `plugins/agent-hq/skills/{build,office}-lead` | Turn your session into the team lead when you type the command |
-| **Process + contracts** | `plugins/agent-hq/process/` | The rules the lead and every subagent read first: loop, stop points, blocker definition |
-| **Roles** (11 subagents) | `plugins/agent-hq/agents/` | Spawned by the lead as `agent-hq:<role>`, one work package each |
-| **Templates** | `plugins/agent-hq/templates/` | Research, design, work package, ledger — copied into each topic |
-| **`hq.py`** | `plugins/agent-hq/scripts/` | Boards, timelog, Desk, metrics, ID check, scoped commits — so the lead never hand-edits big files |
-| **Guardrail hooks** | `plugins/agent-hq/hooks/` | Block `--no-verify`, merge/ready, broad process kills, extra bot rounds, full-file reads by read-only roles |
-| **Stack skill** | `plugins/stack-*/` or your project | How to code, test, gate and run one toolchain; named in every brief |
-| **Profile** | `.agent-hq/profile.toml` | Everything project-specific; the plugins themselves contain no project facts |
-| **kb-vault** (optional) | `plugins/kb-vault/` | Long-term zones and a feature atlas with evidence, invariants and stale tracking |
+agent-hq works next to these tools rather than replacing them.
 
-<details>
-<summary><b>The 11 roles</b></summary>
+| | Focus | Where it stops |
+|---|---|---|
+| **One Claude Code session** | Fast, flexible, one context for everything | Wherever you stop it |
+| **[superpowers](https://github.com/obra/superpowers)** | Skills that make one session disciplined: TDD, debugging, planning | Inside your session — install it alongside agent-hq |
+| **[spec-kit](https://github.com/github/spec-kit)** | Spec → plan → tasks as documents | Hands tasks to an agent; agent-hq can start from such a spec |
+| **[BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD)** | Agile personas for planning and story documents | Broad method; heavier setup |
+| **agent-hq** | The delivery loop: decisions, tests first, gates, independent review | A reviewed draft PR; merging stays yours |
 
-| Role | Phase | Writes code? | Output |
-|------|-------|--------------|--------|
-| researcher | Research | no | `research.md`: facts, affected files, risks, open questions |
-| expert | Panel, panel review | no | One perspective (UX, architect, test user …) with evidence and a rebuttal |
-| test-writer | Tests first | tests only | Failing tests along the acceptance criteria |
-| implementer | Implement, fix rounds | yes | Green tests, small Conventional Commits |
-| reviewer | Review | no | Blockers vs. follow-ups against design, rules and contracts |
-| ui-verifier | Review (visible UI) | no | Measured target/actual table, light and dark, with screenshots |
-| pr-shepherd | Handoff, CI rounds | fixes only | Draft PR with review focus; one round per CI or bot event |
-| archivist | Done | notes only | Archive summary with metrics, worktrees removed |
-| pr-reviewer | Office | no | Verdict and inline comment drafts in your voice |
-| issue-writer | Office | no | Issue and epic drafts, never filed without your yes |
-| governance-analyst | Office | no | CI, dependency and review-flow analysis with a recommendation |
+## FAQ
 
+<details><summary><b>What does it cost?</b></summary>
+
+A full task runs several subagents (research, tests, implementation, review), so it uses more tokens than one session
+doing everything. We have no reliable token multiple yet; measure it on your own tasks. Levers: `fast:` skips research
+and decisions for small jobs, review rounds are capped, and `[models]` puts cheaper models on roles like the archivist
+or researcher.
+</details>
+
+<details><summary><b>Which models does it use?</b></summary>
+
+Each role has a model alias in its agent file; override any role in `[models]` of `.agent-hq/profile.toml`
+([Profile](docs/reference/profile.md#models)).
+</details>
+
+<details><summary><b>What leaves my machine?</b></summary>
+
+Your code goes to GitHub the usual way: the team pushes its own draft-PR branch. Anything published in your name —
+comments, reviews, issues, API writes — asks first; merging and marking a PR ready are blocked. Notes stay in your
+repo. The models see what Claude Code sees.
+</details>
+
+<details><summary><b>Can I use it with superpowers or my own skills and agents?</b></summary>
+
+Yes. agent-hq's skills and agents are namespaced (`agent-hq:…`), and your own agents can join the team
+([Add a role](docs/how-to/add-a-role.md)).
+</details>
+
+<details><summary><b>Does it work for a team?</b></summary>
+
+agent-hq is built for one owner per lead session. In a team, share the rules — commit `profile.toml` and
+`learnings.md` — and give each person their own notes folder (or keep notes in a separate git repo with
+`work.git = true`), so boards and `resume.md` never conflict. `office-lead` is the team-facing part: it drafts
+reviews of colleagues' PRs in your voice.
+</details>
+
+<details><summary><b>Does it work in a monorepo?</b></summary>
+
+Yes. Each subproject gets its own entry with its own stack, e.g. `apps/web` and `services/worker`
+([Monorepos](docs/how-to/customize-for-a-project.md#monorepos)).
+</details>
+
+<details><summary><b>How do I remove it?</b></summary>
+
+`claude plugin uninstall agent-hq@agent-hq` (and the stack packs), then delete `.agent-hq/`, the notes folder, the
+agent-hq block in `CLAUDE.md` and the ask-first rules `init` added to `.claude/settings.json`.
 </details>
 
 ## Extend it
@@ -208,13 +262,13 @@ profile. When a second project needs it, move it into this repo as `plugins/stac
 |---|---|
 | **Tutorial** | [Your first feature with agent-hq](docs/tutorial/first-feature.md) |
 | **How-to** | [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Update](docs/how-to/update.md) |
-| **Reference** | [Profile](docs/reference/profile.md) · [hq.py](docs/reference/hq-cli.md) · [Hooks](docs/reference/hooks.md) · [Roles](docs/reference/roles.md) |
+| **Reference** | [Building blocks](docs/reference/building-blocks.md) · [Profile](docs/reference/profile.md) · [hq.py](docs/reference/hq-cli.md) · [Hooks](docs/reference/hooks.md) · [Roles](docs/reference/roles.md) |
 | **Explanation** | [Why agent-hq works this way](docs/explanation/why-agent-hq.md) · [Where learnings go](docs/explanation/learnings.md) |
 
 ## Status
 
-`0.1.0` — extracted from a working setup on a production web app. The plugins
-are new; expect rough edges. Changes: [CHANGELOG.md](CHANGELOG.md).
+`0.2.1` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
+[issues](https://github.com/brandstetterm/agent-hq/issues). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
