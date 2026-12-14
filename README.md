@@ -135,9 +135,18 @@ lead  Design rev 2 → 2 work packages. WP-01 test-writer: 6 failing tests.
 ## Your project's memory
 
 The pull request is half of what you get. The other half is a written record of **why** the code looks the way it
-does: what was researched, which options were on the table, what you decided, what the reviewer found and what was
-left for later. It is committed next to the code, so it is still there in six months — for you, for a new teammate
-and for the next session.
+does. It is committed next to the code, so it is still there in six months — for you, for a new teammate and for the
+next session. It comes in two layers:
+
+| | **Logbook** — `notes/work/`, always | **Handbook** — `notes/`, optional [`kb-vault`](docs/how-to/use-kb-vault.md) |
+|---|---|---|
+| Answers | What happened in B-014, and why? | How does our product work today? |
+| Organized | by task, in time order | by subject: architecture, architecture decision records (ADRs), implementation notes, concepts, a feature atlas with code evidence |
+| After writing | stays as it was — history | kept current; a merge marks affected feature cards stale |
+| Written by | every step of the loop (see below) | the lead, and the archivist when a topic closes: a real decision becomes an ADR, a pitfall an implementation note |
+
+Nothing moves between them: the logbook keeps its archive note, the handbook gets the lasting part in its own form.
+The handbook folder contains the logbook, so both open as one vault. In the loop:
 
 - **Decisions with their reasons**, not only the result: every question card, its options and your answer.
 - **Nothing lives only in a chat.** Subagents write their result to a file and hand the lead a short summary
@@ -145,9 +154,11 @@ and for the next session.
 - **One archive note per topic**, linked to its PR: decisions, metrics, follow-ups.
 - **The team learns.** `/agent-hq:retro` reads the archive and turns repeated corrections into rules you approve
   (`learnings.md`), so the same mistake is not made twice.
+- **With the handbook**, the lead puts the affected feature cards, ADRs and invariants into every brief, and the
+  reviewer treats a broken invariant as a blocker.
 
 It is plain Markdown in your repo — no database, no service. Search it with `grep`, open it as an
-[Obsidian](https://obsidian.md) vault, review it in a pull request. Which step writes what:
+[Obsidian](https://obsidian.md) vault, review it in a pull request. Which step writes what in the logbook:
 
 | Moment | File | Written by |
 |--------|------|------------|
