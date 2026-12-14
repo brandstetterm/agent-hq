@@ -7,7 +7,9 @@ description: Stack knowledge for Next.js + React + TypeScript repos managed with
 
 Agent-hq roles load this skill when their brief names it. Read the sections your role needs. **The repo's own rule files
 (profile `repos[].rules`, e.g. `CLAUDE.md`, `.claude/rules/*.md`) win** where they are more specific or differ.
-Placeholders: `<wt>` = the work-package worktree, `<base>` = the base branch from the brief, `<port>` = the port from the brief.
+Placeholders: `<wt>` = the work-package work dir (the worktree, or `<worktree>/<git_subdir>` when the repo is a
+subproject folder of a checkout; `hq.py profile --json`), `<git root>` = the checkout the repo lives in,
+`<base>` = the base branch from the brief, `<port>` = the port from the brief.
 
 ## Coding conventions
 - **TypeScript strict.** No `any`, no `@ts-ignore`/`@ts-expect-error` without a reason in the comment, no non-null `!`
@@ -77,15 +79,15 @@ runs (`vitest run tests/unit`, `vitest run tests/unit/<area>`, `vitest run tests
 **Create** (lead):
 ```bash
 df -k . | awk 'NR==2 && $4 < 5*1024*1024 {print "WARN: < 5 GB free - clean up old .next folders and worktrees"}'
-git -C <repo> fetch origin
-git -C <repo> worktree add <worktree.dir>/<ID>-wp<NN> -b <feat|fix>/<slug> <base>
-pnpm -C <worktree.dir>/<ID>-wp<NN> install --frozen-lockfile
+git -C <git root> fetch origin
+git -C <git root> worktree add <worktree.dir>/<ID>-wp<NN> -b <feat|fix>/<slug> <base>
+pnpm -C <wt> install --frozen-lockfile    # in a pnpm workspace this installs from the root lockfile
 ```
 - Always a **separate `node_modules`** per worktree (fast with pnpm's store). Never symlink `node_modules` from the main
   checkout — a stale main install turns the hook's `tsc` red and the dev server fails to start.
-- Copy the files from the profile's `worktree.copy_files` (e.g. `.env.local`) from the main checkout; never commit them.
+- Copy the files from the profile's `worktree.copy_files` (e.g. `.env.local`) from the repo folder of the main checkout into `<wt>`; never commit them.
 
-**Remove** (archivist): stop own dev servers by PID, then `git -C <repo> worktree remove <path>` (removes its
+**Remove** (archivist): stop own dev servers by PID, then `git -C <git root> worktree remove <path>` (removes its
 `node_modules`). An old worktree with a `node_modules` symlink: delete the symlink first. Uncommitted changes → `blocked`.
 
 ## Dev server

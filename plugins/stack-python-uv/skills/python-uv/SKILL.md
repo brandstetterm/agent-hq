@@ -7,7 +7,9 @@ description: Stack knowledge for Python 3.12 service repos managed with uv and c
 
 Agent-hq roles load this skill when their brief names it. Read the sections your role needs. **The repo's own rule files
 (profile `repos[].rules`, e.g. `CLAUDE.md`, path-scoped rules) win** where they are more specific or differ.
-Placeholders: `<wt>` = the work-package worktree, `<base>` = the base branch from the brief, `<port>` = the port from the brief.
+Placeholders: `<wt>` = the work-package work dir (the worktree, or `<worktree>/<git_subdir>` when the repo is a
+subproject folder of a checkout; `hq.py profile --json`), `<git root>` = the checkout the repo lives in,
+`<base>` = the base branch from the brief, `<port>` = the port from the brief.
 Run everything through `uv run …` so the project's locked environment is used. If the repo defines a task runner
 (e.g. `poe`, `make`, `just`), prefer its scoped tasks where they exist.
 
@@ -69,14 +71,14 @@ editing the lockfile by hand, `pip install` into the project environment.
 ## Worktree
 **Create** (lead):
 ```bash
-git -C <repo> fetch origin
-git -C <repo> worktree add <worktree.dir>/<ID>-wp<NN> -b <feat|fix>/<slug> <base>
-(cd <worktree.dir>/<ID>-wp<NN> && uv sync --frozen)
+git -C <git root> fetch origin
+git -C <git root> worktree add <worktree.dir>/<ID>-wp<NN> -b <feat|fix>/<slug> <base>
+(cd <wt> && uv sync --frozen)    # <wt> = the folder with pyproject.toml (subproject dir in a monorepo)
 ```
 - Each worktree gets its own `.venv` (uv's cache makes this fast). Never share or symlink a venv between checkouts.
-- Copy the files from the profile's `worktree.copy_files` (e.g. `.env`) from the main checkout; never commit them.
+- Copy the files from the profile's `worktree.copy_files` (e.g. `.env`) from the repo folder of the main checkout into `<wt>`; never commit them.
 
-**Remove** (archivist): stop own servers by PID, then `git -C <repo> worktree remove <path>`. Uncommitted changes → `blocked`.
+**Remove** (archivist): stop own servers by PID, then `git -C <git root> worktree remove <path>`. Uncommitted changes → `blocked`.
 
 ## Dev server
 - Local infra (database, cache, queues) usually comes from the repo's `docker compose`; start only the services you need

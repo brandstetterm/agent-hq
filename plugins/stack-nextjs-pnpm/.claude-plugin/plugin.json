@@ -1,6 +1,6 @@
 {
   "name": "stack-nextjs-pnpm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Stack skill for agent-hq roles working in Next.js + pnpm + Vitest repos, and a hook that keeps test runs scoped.",
   "keywords": [
     "agent-hq",

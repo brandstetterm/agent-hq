@@ -126,7 +126,7 @@ only to inboxes, resume and via `hq.py`, never with external effect.
 from the design), one line each `path — why look here`. Plus changed lines split into prod and tests. Everything else
 counts as covered by gates and reviews. In the PR text as section "Review focus" (`pr_language`, no work IDs).
 
-## Gates (build, in the WP worktree)
+## Gates (build, in the WP work dir: the worktree, or its subproject folder)
 - The lead runs gates itself; quality is never judged by eye. Commands: stack skill section **Gates** (scoped per-WP
   gates, after-merge gates, handoff gates, forbidden commands).
 - Scoped to changed files and their tests. Never repo-wide test/format/coverage runs unless the stack skill says so.
@@ -158,6 +158,10 @@ in the next decision round. No new feature flags without a decision.
 - Worktree per WP: `<worktree.dir>/<ID>-wp<NN>`, branch `<feat|fix>/<issue>-<slug>`, own dependency install, copy
   `worktree.copy_files` from the main checkout as needed. Recipe: stack skill section Worktree. The archivist removes
   worktrees soon after Done.
+- Worktrees belong to a git checkout, not to a repo entry. A repo entry may be a subproject folder of a checkout, and
+  several entries may share one (`hq.py profile --json`: `repos[].git_root`, `git_subdir`). The worktree is created
+  from `git_root`; the WP's work dir is `<worktree>/<git_subdir>` — members work, install and run gates there. A change
+  across subprojects of one checkout is one branch and one PR.
 - Dev servers (stack skill section Dev server): the lead starts them, remembers the PID and port and names both in the
   brief. Stop **only** your own PID; never `pkill`/`killall`. Never touch `devserver.protected_ports` (the owner's servers).
 - UI check mode (if `ui_check.enabled`): the lead prepares a separate `<ID>-uiv` worktree with mock data, local flag

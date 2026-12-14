@@ -55,12 +55,12 @@ do not collide with your issue tracker's keys, because `idcheck` flags every `<p
 |-----|------|---------|---------|---------|
 | `org` | string | `""` | `"example-org"` | `hq.py metrics --pr name#N` when `name` is no repo key; researcher (`gh search` in the org); init fills it from the repos' remotes |
 
-## `[[repos]]` (one block per repository)
+## `[[repos]]` (one block per repository or subproject)
 
 | Key | Type | Default | Example | Read by |
 |-----|------|---------|---------|---------|
 | `key` | string, **required**, unique | — | `"web"` | briefs, `hq.py metrics --pr web#123`, `hq.py idcheck web …`, `atlas.py mark-stale --repo web` |
-| `path` | string, **required** | — | `"web"` or `"."` | lead (worktrees), `doctor`, stack guard hook (scope), `atlas.py` |
+| `path` | string, **required** | — | `"web"`, `"."` or `"apps/web"` | lead (worktrees, work dir), `doctor`, stack guard hook (scope), `atlas.py` |
 | `github` | string `owner/repo` | `""` | `"example-org/web"` | `hq.py metrics`, office lead (publishing), `atlas.py mark-stale --pr` |
 | `base` | string | `"main"` | `"develop"` | lead (worktree base, `idcheck origin/<base>`), pr-shepherd, `doctor` (branch must exist locally or as `origin/<base>`), `atlas.py stale` |
 | `stack` | string | `"other"` | `"python-uv"`, `"go"` | stack-skill resolution (below); the `stack-nextjs-pnpm` guard acts only in repos with `stack = "nextjs-pnpm"` |
@@ -68,6 +68,12 @@ do not collide with your issue tracker's keys, because `idcheck` flags every `<p
 | `rules` | list of strings | `[]` | `["CLAUDE.md", ".claude/rules/*.md"]` | briefs: files implementer, test-writer, reviewer and pr-reviewer must read |
 | `docs` | list of strings | `[]` | `["README.md", "docs/architecture.md"]` | researcher (entry docs), issue-writer |
 | `remote` | string | `"origin"` | `"upstream"` | `atlas.py` only (stale checks compare against `<remote>/<base>`) |
+
+**`path`** is a git checkout or a folder inside one (a subproject of a monorepo). Several entries may share one
+checkout and the same `github`. `hq.py profile --json` resolves each entry's checkout as `git_root` and the folder inside
+it as `git_subdir` (`""` at the checkout root, `null` outside git). Worktrees are created per checkout from `git_root`;
+a work package in a subproject works, installs and runs its gates in `<worktree>/<git_subdir>`. `base` is checked in
+that checkout. Only a path outside every git work tree is an error in `doctor`.
 
 **`stack`** is any lowercase kebab-case name (`go`, `jvm-gradle`, `node-npm`) or `other`.
 

@@ -51,7 +51,7 @@ Before every stop: update `resume.md` and commit.
 - **Goal** (1–2 sentences, outcome not implementation) and **acceptance criteria** (checkable)
 - **Facts** (relevant excerpts from research/design — the member reads no history)
 - **Invariants** of affected knowledge (verbatim, if known)
-- **Owned files / worktree / branch / base**
+- **Owned files / worktree / work dir** (`<worktree>/<git_subdir>` for a subproject) **/ branch / base**
 - **Stack skill** to load (resolved by `hq.py profile` for the repo the WP touches) and the repo `rules` files
 - **How it is judged** (which gates, which review criteria)
 - **Do not** (explicit out-of-scope points)

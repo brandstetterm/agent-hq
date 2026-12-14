@@ -510,7 +510,7 @@ def renamed_from(repo: Repo, path: str, since: str | None) -> str | None:
     """Path this file or folder had at `since`, if it was moved since (new path -> old path)."""
     if repo.key not in _RENAMES:
         head = head_ref(repo)
-        out = git(repo, "diff", "-M", "--name-status", f"{since}..{head}") if since and head else None
+        out = git(repo, "diff", "-M", "--relative", "--name-status", f"{since}..{head}") if since and head else None
         _RENAMES[repo.key] = {ln.split("\t")[2]: ln.split("\t")[1] for ln in out or []
                               if ln.startswith("R") and ln.count("\t") == 2}
     moved = _RENAMES[repo.key]

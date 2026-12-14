@@ -1,6 +1,6 @@
 {
   "name": "kb-vault",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Optional long-term knowledge base for agent-hq: Markdown zones, a feature atlas with evidence and invariants, lookups and stale tracking.",
   "keywords": [
     "agent-hq",

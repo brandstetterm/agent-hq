@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.1 — 2026-12-14
+Monorepos: repo entries may be subproject folders inside one git checkout.
+- agent-hq: `repos[].path` may point to a folder inside a git checkout; several entries may share one checkout and
+  `github`. `profile.py` resolves each entry's checkout (`git rev-parse --show-toplevel`); `hq.py profile` shows
+  `subproject <subdir> of <checkout>`, `--json` adds `repos[].git_root` and `git_subdir`.
+- agent-hq: `hq.py doctor` accepts a path inside a git work tree (✓ "subproject of …") and checks the base branch in
+  that checkout; only a path outside every git repo is ✗. The worktree-dir warning names `.git/info/exclude` (local)
+  and `.gitignore` (shared).
+- agent-hq: process, lead contract, build-lead, archivist, WP template and the stack-pack template: worktrees are per
+  git checkout (created from `git_root`), a WP works and runs its gates in `<worktree>/<git_subdir>`; a change across
+  subprojects of one checkout is one branch and one PR.
+- agent-hq: `/agent-hq:init` scans workspace members (`pnpm-workspace.yaml`, `package.json` `"workspaces"`, else
+  `apps/*`, `packages/*`, `services/*`, `libs/*`) and proposes one repo entry per subproject (root only with its own
+  stack; root lockfiles count for members); project name defaults to the `origin` repository name, else the main
+  checkout's folder (not a linked worktree's); offers to ignore the worktree dir via `.git/info/exclude`
+  (recommended) or `.gitignore`.
+- stack-nextjs-pnpm, stack-python-uv: section Worktree creates and removes worktrees from the checkout root and
+  installs in the work dir `<wt>` (subproject folder in a monorepo).
+- kb-vault: rename tracking (`git diff --relative`) works for subproject repos.
+- stack-nextjs-pnpm, stack-python-uv, kb-vault: version 0.1.1.
+
 ## 0.2.0 — 2026-12-14
 Open stacks: agent-hq works with any toolchain, not only the two built-in packs.
 - agent-hq: `repos[].stack` accepts any kebab-case name; new optional `repos[].stack_skill`. Resolution in

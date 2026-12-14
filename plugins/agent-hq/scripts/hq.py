@@ -48,10 +48,13 @@ Commands
           Scans added lines of `git diff <base>...HEAD` and the messages of `git log <base>..HEAD` with the
           profile's leak pattern (topic IDs, WP numbers, ledger / review-round wording). Exit 1 on hits.
   profile [--json]
-          Prints the resolved profile, incl. the resolved stack skill per repo.
+          Prints the resolved profile, incl. the resolved stack skill per repo and, for a repo path inside a
+          checkout, "subproject <subdir> of <git top-level>". --json adds repos[].git_root and git_subdir.
   doctor
           Checks the setup, one line each (✓ ok, ! warning, ✗ error): profile, work root, per repo (path, git,
           base branch, stack skill), gh CLI + auth, git user, worktree dir ignored. Exit 1 if any ✗.
+          A repo path may be a subproject folder inside a git checkout (✓ "subproject of <top>", base branch
+          checked there); only a path outside any git work tree is ✗.
           Plugin skills are looked up in ~/.claude/plugins/installed_plugins.json and in the plugin folders
           listed in env AGENT_HQ_PLUGIN_DIRS (separated by the OS path separator).
 """
@@ -853,7 +856,10 @@ def cmd_profile(ctx: Ctx, a) -> None:
         f"github org:     {prof.org or '—'}",
     ]
     for r in prof.repos:
-        lines.append(f"repo {r['key']:<9} {prof.resolve_path(r['path'])} · {r['github'] or '—'} · base {r['base']}"
+        path = prof.resolve_path(r["path"])
+        top, sub = prof.git_location(r)
+        where = " · not in a git repo" if top is None else (f" · subproject {sub} of {top}" if sub else "")
+        lines.append(f"repo {r['key']:<9} {path}{where} · {r['github'] or '—'} · base {r['base']}"
                      f" · stack {r['stack']} · skill {prof.stack_skill(r) or '— (gates in learnings.md)'}")
     lines += [
         f"worktrees:      {prof.resolve_path(d['worktree']['dir'])}",
@@ -977,26 +983,22 @@ def check_stack_skill(prof, repo: dict) -> tuple[str, str]:
     return FAIL, f"{skill}: {local.relative_to(prof.project_root)} missing — run {hint}"
 
 
-def _is_git_toplevel(path: Path) -> bool:
-    """True if `path` is the top of a git work tree (a folder inside another repo does not count)."""
-    res = git(path, "rev-parse", "--show-toplevel", check=False)
-    return res.returncode == 0 and Path(res.stdout.strip()).resolve() == path.resolve()
-
-
 def doctor_repo(doc: Doctor, prof, repo: dict) -> None:
     key = repo["key"]
     path = prof.resolve_path(repo["path"])
+    top, sub = prof.git_location(repo) if path.is_dir() else (None, None)
     if not path.is_dir():
         doc.add(FAIL, f"repo {key}: path {path} missing")
-    elif not _is_git_toplevel(path):
-        doc.add(FAIL, f"repo {key}: {path} is not a git repository (checkout root)")
+    elif top is None:
+        doc.add(FAIL, f"repo {key}: {path} is not inside a git repository")
     else:
         base = repo["base"]
+        where = f"{path} (subproject of {top})" if sub else str(path)
         refs = (f"refs/heads/{base}", f"refs/remotes/origin/{base}")
-        if any(git(path, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0 for ref in refs):
-            doc.add(OK, f"repo {key}: {path} (base {base})")
+        if any(git(top, "rev-parse", "--verify", "--quiet", ref, check=False).returncode == 0 for ref in refs):
+            doc.add(OK, f"repo {key}: {where} (base {base})")
         else:
-            doc.add(FAIL, f"repo {key}: base branch '{base}' found neither locally nor as origin/{base} "
+            doc.add(FAIL, f"repo {key}: {where}: base branch '{base}' found neither locally nor as origin/{base} "
                           f"— fix [[repos]] base or run git fetch")
     mark, text = check_stack_skill(prof, repo)
     doc.add(mark, f"repo {key}: stack {repo['stack']} → {text}")
@@ -1040,7 +1042,10 @@ def doctor_worktree_ignored(doc: Doctor, prof) -> None:
         doc.add(OK, f"worktree dir {wt} is git-ignored")
     else:
         rel = os.path.relpath(wt, top)
-        doc.add(WARN, f"worktree dir {rel}/ is not git-ignored — add '{rel}/' to {top / '.gitignore'}")
+        res = git(top, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude", check=False)
+        exclude = res.stdout.strip() if res.returncode == 0 and res.stdout.strip() else ".git/info/exclude"
+        doc.add(WARN, f"worktree dir {rel}/ is not git-ignored — add '{rel}/' to {exclude} (local only, "
+                      f"recommended) or to {top / '.gitignore'} (shared)")
 
 
 def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:

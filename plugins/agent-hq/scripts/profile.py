@@ -19,6 +19,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
@@ -260,10 +261,25 @@ class Profile:
         parts = [r"\b" + self.id_pattern() + r"\b", *LEAK_WORDING]
         return re.compile("|".join(parts))
 
+    def git_location(self, key_or_repo: Any) -> tuple[Optional[Path], Optional[str]]:
+        """(git top-level, subdir inside it) of a repo entry; subdir is "" at the top-level, (None, None) outside git."""
+        r = self.repo(key_or_repo) if isinstance(key_or_repo, str) else key_or_repo
+        if r is None:
+            raise ProfileError(f"unknown repo '{key_or_repo}'")
+        path = self.resolve_path(r["path"])
+        top = git_toplevel(path)
+        if top is None:
+            return None, None
+        sub = os.path.relpath(path, top)
+        return top, ("" if sub == "." else Path(sub).as_posix())
+
     def to_json(self) -> dict[str, Any]:
         out = copy.deepcopy(self.data)
         for r in out["repos"]:
             r["stack_skill"] = resolve_stack_skill(r)["skill"]
+            top, sub = self.git_location(r)
+            r["git_root"] = str(top) if top else None
+            r["git_subdir"] = sub
         out["_resolved"] = {
             "profile": str(self.path) if self.path else None,
             "project_root": str(self.project_root),
@@ -275,6 +291,23 @@ class Profile:
 
     def dumps(self) -> str:
         return json.dumps(self.to_json(), indent=2, ensure_ascii=False)
+
+
+# ---------------------------------------------------------------- git
+
+def git_toplevel(path: Path) -> Optional[Path]:
+    """Top-level folder of the git work tree that contains `path`, or None (missing folder, no git, not in a work
+    tree). A repo entry may point to a subproject folder inside a checkout; several entries may share one checkout."""
+    path = Path(path)
+    if not path.is_dir():
+        return None
+    try:
+        res = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    out = res.stdout.strip()
+    return Path(out).resolve() if res.returncode == 0 and out else None
 
 
 # ---------------------------------------------------------------- stack skills

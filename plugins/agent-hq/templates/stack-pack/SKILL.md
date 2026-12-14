@@ -18,7 +18,9 @@ plugin.json next to this file; the profile then sets `stack_skill = "stack-<name
 
 Agent-hq roles load this skill when their brief names it. Read the sections your role needs. **The repo's own rule files
 (profile `repos[].rules`, e.g. `CLAUDE.md`) win** where they are more specific or differ.
-Placeholders: `<wt>` = the work-package worktree, `<base>` = the base branch from the brief, `<port>` = the port from the brief.
+Placeholders: `<wt>` = the work-package work dir (the worktree, or `<worktree>/<git_subdir>` when the repo is a
+subproject folder of a checkout; `hq.py profile --json`), `<git root>` = the checkout the repo lives in,
+`<base>` = the base branch from the brief, `<port>` = the port from the brief.
 
 ## Coding conventions
 <!--
@@ -49,10 +51,10 @@ build) that are too slow per WP.
 
 ## Worktree
 <!--
-**Create** (lead): disk-space check, `git -C <repo> fetch origin`,
-`git -C <repo> worktree add <worktree.dir>/<ID>-wp<NN> -b <feat|fix>/<slug> <base>`, dependency install from the
-lockfile (separate dependency folder per worktree, never symlinked), copy profile `worktree.copy_files`.
-**Remove** (archivist): stop own servers by PID, `git -C <repo> worktree remove <path>`; uncommitted changes → blocked.
+**Create** (lead): disk-space check, `git -C <git root> fetch origin`,
+`git -C <git root> worktree add <worktree.dir>/<ID>-wp<NN> -b <feat|fix>/<slug> <base>`, dependency install in
+`<wt>` from the lockfile (separate dependency folder per worktree, never symlinked), copy profile `worktree.copy_files`.
+**Remove** (archivist): stop own servers by PID, `git -C <git root> worktree remove <path>`; uncommitted changes → blocked.
 -->
 
 ## Dev server

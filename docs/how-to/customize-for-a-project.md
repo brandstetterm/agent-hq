@@ -84,10 +84,41 @@ copy_files = [".env.local", ".env.test"]
 
 - Each work package gets its own worktree at `<dir>/<ID>-wp<NN>` with its own dependency install; the UI check gets
   `<dir>/<ID>-uiv`. The archivist removes them when the topic is done.
-- `dir` must be ignored by the git repo it lies in. `doctor` warns if not; add it to `.gitignore` (init only tells you,
-  it never edits `.gitignore`).
+- `dir` must be ignored by the git repo it lies in. `doctor` warns if not. Init asks once and adds it where you choose:
+  `.git/info/exclude` (local to your clone, recommended) or `.gitignore` (shared with the team).
 - `copy_files` are copied from the main checkout into new worktrees when present, never committed. List the env files
   your app needs to start and to run tests.
+
+## Monorepos
+
+One git checkout can hold several projects with different stacks. Give each one its own `[[repos]]` entry whose
+`path` is the subfolder; the entries share the checkout and its `github`:
+
+```toml
+[[repos]]
+key = "web"
+path = "apps/web"
+github = "example-org/acme"
+base = "main"
+stack = "nextjs-pnpm"
+rules = ["../../CLAUDE.md"]
+
+[[repos]]
+key = "worker"
+path = "services/worker"
+github = "example-org/acme"
+base = "main"
+stack = "python-uv"
+```
+
+- `/agent-hq:init` proposes these entries itself: it scans workspace members (`pnpm-workspace.yaml`, `package.json`
+  `"workspaces"`, else `apps/*`, `packages/*`, `services/*`, `libs/*`) and adds the root only if it has a code stack
+  of its own. A member's lockfile may sit at the checkout root (a pnpm workspace).
+- `hq.py profile` shows `subproject apps/web of <checkout>`; `doctor` checks the base branch in that checkout.
+- Worktrees belong to the checkout: a work package gets one worktree of the whole repo and works in
+  `<worktree>/apps/web` (or `services/worker`). Gates run there. A change that touches both subprojects is one branch
+  and one PR, with one work package per subproject.
+- `copy_files` are taken from the subproject folder of the main checkout.
 
 ## Dev servers
 

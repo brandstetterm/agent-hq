@@ -261,8 +261,9 @@ Exit code `1` on hits, `0` with `idcheck: clean`.
 hq.py profile [--json]
 ```
 
-Prints the resolved profile, including the resolved stack skill per repo. `--json` prints every key with defaults
-filled in, `stack_skill` per repo, and a `_resolved` block (profile path, project root, work root, absolute repo
+Prints the resolved profile, including the resolved stack skill per repo. A repo path inside a checkout shows
+`subproject <subdir> of <checkout>`, a path outside git `not in a git repo`. `--json` prints every key with defaults
+filled in, `stack_skill`, `git_root` and `git_subdir` per repo (both `null` outside git), and a `_resolved` block (profile path, project root, work root, absolute repo
 paths, leak pattern). Unlike the other commands, `profile` always needs a profile file.
 
 ```console
@@ -285,7 +286,11 @@ ask first:      gh pr comment; gh pr review; gh issue create; gh issue comment; 
 standing ok:    push own draft PR branch; fix pushes to own draft PRs; CI rerun; archive after merge
 ```
 
-A repo with `stack = "other"` shows `skill — (gates in learnings.md)`.
+A repo with `stack = "other"` shows `skill — (gates in learnings.md)`. A subproject line looks like:
+
+```text
+repo web       /home/alex/shop/apps/web · subproject apps/web of /home/alex/shop · example-org/shop · base main · stack nextjs-pnpm · skill stack-nextjs-pnpm:nextjs-pnpm
+```
 
 ## `doctor`
 
@@ -301,11 +306,13 @@ line is `✗`. `/agent-hq:init --check` runs exactly this and reports the result
 | Profile | not found or invalid | — |
 | Work root | missing, not writable, or `Desk.md`, `build/board.md`, `office/board.md` missing | — |
 | Repos | none in the profile | — |
-| Per repo: path | path missing or not a git repo; `base` exists neither locally nor as `origin/<base>` | — |
+| Per repo: path | path missing or not inside any git work tree; `base` exists neither locally nor as `origin/<base>` in the checkout the path belongs to | — |
 | Per repo: stack skill | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md") |
 | `gh` | — | not on PATH, or `gh auth status` fails |
 | `git` | not on PATH | `user.name` / `user.email` not set |
-| Worktree dir | — | inside the project's git repo but not ignored |
+| Worktree dir | — | inside the project's git repo but not ignored (hint: `.git/info/exclude`, local, or `.gitignore`, shared) |
+
+A repo path inside a checkout (a monorepo subproject) is ✓ with `(subproject of <checkout>)`.
 
 A project-local skill also counts as found when it exists as a user skill in `~/.claude/skills/<skill>/SKILL.md`.
 Plugin skills (`<plugin>:<skill>`) count as installed when the plugin appears in
@@ -323,7 +330,7 @@ $ hq.py doctor
 ✗ repo api: stack go → stack-go: .claude/skills/stack-go/SKILL.md missing — run /agent-hq:new-stack go api
 ✓ gh CLI authenticated
 ✓ git user configured
-! worktree dir .worktrees/ is not git-ignored — add '.worktrees/' to /home/alex/shop/.gitignore
+! worktree dir .worktrees/ is not git-ignored — add '.worktrees/' to /home/alex/shop/.git/info/exclude (local only, recommended) or to /home/alex/shop/.gitignore (shared)
 doctor: 1 error(s), 1 warning(s)
 ```
 

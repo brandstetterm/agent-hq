@@ -41,7 +41,8 @@ Do not preload stack skills or knowledge; name the stack skill per WP in the bri
 | Draft PR, CI and bot rounds | `agent-hq:pr-shepherd` |
 | Milestone cleanup | `agent-hq:archivist` |
 Briefs name the stack skill that `hq.py profile` resolves for the repo the WP touches (`skill …` per repo; stack
-`other` has none: put gates and commands from `.agent-hq/learnings.md` into the brief). A change across repos gets one WP per repo, each with its own stack skill and gates;
+`other` has none: put gates and commands from `.agent-hq/learnings.md` into the brief). A change across repos gets one WP per repo, each with its own stack skill and gates (repo entries that share one git
+checkout share its worktree and branch: one PR, each WP in its own work dir `<worktree>/<git_subdir>`);
 check `review.contract_pairs` in the reviewer brief.
 
 ## 4. Way of working

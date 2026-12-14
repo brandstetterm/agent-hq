@@ -26,7 +26,7 @@ use `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py` for those. In `resume.md` touc
 3. Delete the topic folder `<work_root>/<team>/topics/<ID>-<slug>/` (text history stays in git if the work root is
    versioned). Screenshots and exports are gitignored and go with it — anything to keep is named in the brief.
 4. Remove the worktrees from the brief: stop running dev servers **only** by the PID the brief names (`kill <PID>`; never
-   `pkill`/`killall`), then `git -C <repo> worktree remove <path>`. Uncommitted changes in a worktree → report `blocked`,
+   `pkill`/`killall`), then `git -C <git root> worktree remove <path>` (the checkout the worktree belongs to). Uncommitted changes in a worktree → report `blocked`,
    delete nothing.
 5. Resume: remove the topic's entry from `resume.md` (the brief names the line; change only that line).
 6. Open follow-ups that are work for the other team → one file each in that team's `inbox/`.

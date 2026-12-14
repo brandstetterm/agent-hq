@@ -84,7 +84,7 @@ org = "example-org"
 
 [[repos]]
 key = "web"                      # short alias used in briefs and `hq.py metrics --pr web#123`
-path = "web"                     # checkout path relative to project root
+path = "web"                     # checkout or subproject folder (e.g. "apps/web"), relative to project root
 github = "example-org/web"
 base = "main"                    # default base branch for new work
 stack = "nextjs-pnpm"            # any lowercase kebab-case name, or other (see §7 for the skill it loads)
@@ -187,7 +187,8 @@ hq.py ... metrics <team> <ID> [--pr KEY#N | owner/repo#N] [--write]
 hq.py ... commit  <message> [paths...]                     commits work_root (only if work.git); only given/changed-by-session paths
 hq.py ... idcheck <repo-path> <base>                       scans diff + commit messages for leaked IDs; exit 1 on hit
 hq.py ... profile [--json]                                 prints the resolved profile (for prompts), incl. the
-                                                           resolved stack skill per repo (`--json`: repos[].stack_skill)
+                                                           resolved stack skill per repo (`--json`: repos[].stack_skill,
+                                                           git_root, git_subdir)
 hq.py ... doctor                                           setup check, one line each ✓ ok / ! warning / ✗ error;
                                                            exit 1 if any ✗ (profile, work root, repos, stack skills,
                                                            gh, git user, worktree dir ignored)

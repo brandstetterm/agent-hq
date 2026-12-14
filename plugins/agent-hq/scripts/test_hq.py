@@ -770,8 +770,9 @@ class DoctorTests(GitTestCase):
 
     def test_repo_path_git_and_base(self):
         shutil.rmtree(self.proj / "web" / ".git")
+        shutil.rmtree(self.proj / ".git")
         self.assertEqual(self.run_cli("doctor"), 1)
-        self.assertMark("is not a git repository", hq.FAIL)
+        self.assertMark("is not inside a git repository", hq.FAIL)
         shutil.rmtree(self.proj / "web")
         self.run_cli("doctor")
         self.assertMark("repo web: path", hq.FAIL)
@@ -781,6 +782,41 @@ class DoctorTests(GitTestCase):
         sh(self.proj / "api", "update-ref", "refs/remotes/origin/develop", "HEAD")
         self.run_cli("doctor")
         self.assertMark("repo api: ", hq.OK)
+
+    def test_subprojects_of_one_checkout(self):
+        mono = self.proj / "mono"
+        for sub in ("apps/web", "services/worker"):
+            (mono / sub).mkdir(parents=True)
+            (mono / sub / "a.txt").write_text("x\n")
+        sh(mono, "init", "-q")
+        sh(mono, "add", "-A")
+        sh(mono, "commit", "-qm", "init")
+        sh(mono, "branch", "develop")
+        self.profile_path.write_text(DOCTOR_PROFILE.replace('path = "web"', 'path = "mono/apps/web"').replace(
+            'path = "api"', 'path = "mono/services/worker"\nbase = "develop"'))
+        self.assertEqual(self.run_cli("doctor"), 0, self.out)
+        self.assertMark(f"repo web: {mono / 'apps' / 'web'} (subproject of {mono}) (base main)", hq.OK)
+        self.assertMark(f"repo api: {mono / 'services' / 'worker'} (subproject of {mono}) (base develop)", hq.OK)
+        self.assertEqual(self.run_cli("profile"), 0)
+        self.assertIn(f"subproject apps/web of {mono}", self.line("repo web"))
+        self.run_cli("profile", "--json")
+        repos = json.loads(self.out)["repos"]
+        self.assertEqual([r["git_root"] for r in repos], [str(mono), str(mono)])
+        self.assertEqual([r["git_subdir"] for r in repos], ["apps/web", "services/worker"])
+        # base branch is checked in the checkout the subproject belongs to
+        self.profile_path.write_text(DOCTOR_PROFILE.replace('path = "web"', 'path = "mono/apps/web"\nbase = "nope"'))
+        self.assertEqual(self.run_cli("doctor"), 1)
+        self.assertMark("repo web: ", hq.FAIL)
+        self.assertIn("(subproject of", self.line("base branch 'nope'"))
+
+    def test_repo_outside_any_git_repo_fails(self):
+        shutil.rmtree(self.proj / ".git")
+        (self.proj / "plain").mkdir()
+        self.profile_path.write_text(DOCTOR_PROFILE.replace('path = "web"', 'path = "plain"'))
+        self.assertEqual(self.run_cli("doctor"), 1)
+        self.assertMark(f"repo web: {self.proj / 'plain'} is not inside a git repository", hq.FAIL)
+        self.run_cli("profile")
+        self.assertIn("not in a git repo", self.line("repo web"))
 
     def test_local_stack_skill_missing(self):
         shutil.rmtree(self.proj / ".claude")
@@ -850,7 +886,9 @@ class DoctorTests(GitTestCase):
         (self.proj / ".gitignore").write_text("")
         self.assertEqual(self.run_cli("doctor"), 0)
         self.assertMark("is not git-ignored", hq.WARN)
-        self.assertIn("add '.worktrees/'", self.out)
+        self.assertIn("add '.worktrees/' to ", self.out)
+        self.assertIn("info/exclude (local only, recommended) or to ", self.line("is not git-ignored"))
+        self.assertIn(".gitignore (shared)", self.line("is not git-ignored"))
         shutil.rmtree(self.proj / ".git")
         self.run_cli("doctor")
         self.assertMark("project root is not a git repo", hq.OK)

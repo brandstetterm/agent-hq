@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -235,6 +236,76 @@ stack_skill = "stack-python-custom"
         self.assertEqual(skills, {"explicit": "my-plugin:go", "web": "stack-nextjs-pnpm:nextjs-pnpm",
                                   "api": "stack-python-uv:python-uv", "misc": None, "svc": "stack-jvm-gradle",
                                   "override": "stack-python-custom"})
+
+
+MONOREPO = MINIMAL + '''
+[[repos]]
+key = "web"
+path = "mono/apps/web"
+github = "example-org/mono"
+
+[[repos]]
+key = "worker"
+path = "mono/services/worker"
+github = "example-org/mono"
+
+[[repos]]
+key = "mono"
+path = "mono"
+
+[[repos]]
+key = "loose"
+path = "loose"
+
+[[repos]]
+key = "gone"
+path = "missing"
+'''
+
+
+class GitLocationTests(ProfileTestCase):
+    """Repo entries may point to subproject folders inside one git checkout."""
+
+    def setUp(self):
+        super().setUp()
+        cfg = self.root / "gitconfig"
+        cfg.write_text("[init]\n\tdefaultBranch = main\n")
+        os.environ.update({"GIT_CONFIG_GLOBAL": str(cfg), "GIT_CONFIG_NOSYSTEM": "1"})
+        self.mono = self.root / "mono"
+        for sub in ("apps/web", "services/worker"):
+            (self.mono / sub).mkdir(parents=True)
+        subprocess.run(["git", "-C", str(self.mono), "init", "-q"], check=True)
+        (self.root / "loose").mkdir()
+
+    def profile(self):
+        return P.Profile.load(self.write(MONOREPO))
+
+    def test_git_toplevel(self):
+        self.assertEqual(P.git_toplevel(self.mono / "apps" / "web"), self.mono)
+        self.assertEqual(P.git_toplevel(self.mono), self.mono)
+        self.assertIsNone(P.git_toplevel(self.root / "loose"))
+        self.assertIsNone(P.git_toplevel(self.root / "missing"))
+
+    def test_git_location_per_repo(self):
+        prof = self.profile()
+        self.assertEqual(prof.git_location("web"), (self.mono, "apps/web"))
+        self.assertEqual(prof.git_location("worker"), (self.mono, "services/worker"))
+        self.assertEqual(prof.git_location("mono"), (self.mono, ""))
+        self.assertEqual(prof.git_location("loose"), (None, None))
+        self.assertEqual(prof.git_location("gone"), (None, None))
+        with self.assertRaises(P.ProfileError):
+            prof.git_location("nope")
+
+    def test_json_has_git_root_and_subdir(self):
+        prof = self.profile()
+        repos = {r["key"]: r for r in prof.to_json()["repos"]}
+        self.assertEqual(repos["web"]["git_root"], str(self.mono))
+        self.assertEqual(repos["web"]["git_subdir"], "apps/web")
+        self.assertEqual(repos["worker"]["git_root"], str(self.mono))
+        self.assertEqual(repos["mono"]["git_subdir"], "")
+        self.assertIsNone(repos["loose"]["git_root"])
+        self.assertIsNone(repos["loose"]["git_subdir"])
+        self.assertEqual(prof.repo_for_path(self.mono / "apps" / "web" / "x.ts")["key"], "web")
 
 
 class ValidationTests(ProfileTestCase):
