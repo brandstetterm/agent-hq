@@ -17,9 +17,12 @@ jobs:
         python: ["3.9", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
+      # setup-python has no 3.9 build for current Ubuntu images; uv ships standalone CPython builds.
+      - uses: astral-sh/setup-uv@v5
+      - name: Install Python ${{ matrix.python }}
+        run: |
+          uv python install ${{ matrix.python }}
+          echo "$(dirname "$(uv python find ${{ matrix.python }})")" >> "$GITHUB_PATH"
       - name: Configure git for the tests
         run: |
           git config --global user.name "ci"
@@ -30,7 +33,7 @@ jobs:
           set -e
           for dir in plugins/agent-hq/scripts plugins/agent-hq/hooks plugins/stack-typescript/hooks plugins/kb-vault/scripts; do
             echo "::group::$dir"
-            python -m unittest discover -s "$dir" -p 'test_*.py' -v
+            python${{ matrix.python }} -m unittest discover -s "$dir" -p 'test_*.py' -v
             echo "::endgroup::"
           done
 
