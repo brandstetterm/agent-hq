@@ -36,7 +36,7 @@ to its profile-free rules.
 | Key | Type | Default | Example | Read by |
 |-----|------|---------|---------|---------|
 | `root` | string, **required** | — | `"notes/work"` | every `hq.py` command, leads, archivist, `kb-vault` (`find --work`) |
-| `git` | bool | `true` | `false` | `hq.py commit` (does nothing when `false`, or when the work root is not inside a git repo) |
+| `git` | bool | `true` | `false` | `hq.py commit` (does nothing when `false`, or when the work root is not inside a git repo); `hq.py doctor` (✗ when `true` but the work root is in no git repo or is ignored by the repo it is in). The notes either live in their own repo (init runs `git init -b main` in the work root and excludes it from the product repo) or are tracked in the product repo, never ignored and uncommitted |
 | `commit_paths_only` | bool | `true` | `true` | documents the commit rule; `hq.py commit` always stages only given or changed paths below the work root |
 
 ## `[ids]`
@@ -146,6 +146,7 @@ See [Hooks](hooks.md).
 |-----|------|---------|---------|---------|
 | `ask` | list of strings | `["gh pr comment", "gh pr review", "gh issue create", "gh issue comment", "gh api -X POST", "gh api --method POST"]` | add `"gh release create"` | leads (always ask first); init merges each entry as `Bash(<cmd> *)` into `permissions.ask` of `.claude/settings.json` |
 | `standing_approvals` | list of strings | `[]` (template: `["push own draft PR branch", "fix pushes to own draft PRs", "CI rerun", "archive after merge"]`) | remove `"CI rerun"` | leads: actions they do without asking |
+| `api_allow` | list of strings | `[]` | `["repos/acme/web/statuses"]` | core guard, rule (e): `gh api` path prefixes that may write (POST, PUT, PATCH, DELETE, or fields that imply POST) without the guard's ask prompt; matched at a path boundary, a leading `/` is ignored |
 
 Marking a PR ready and merging are always yours, whatever these lists say (the guard hook blocks both).
 

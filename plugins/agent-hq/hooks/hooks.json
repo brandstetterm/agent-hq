@@ -1,5 +1,5 @@
 {
-  "description": "agent-hq core guardrails: no hook bypass, no merge/ready, no broad process kills, bot-review round cap, read brake for read-only subagents",
+  "description": "agent-hq core guardrails: no hook bypass, no merge/ready, no broad process kills, bot-review round cap, read brake for read-only subagents, gh api writes ask first",
   "hooks": {
     "PreToolUse": [
       {

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.2 — 2026-12-14
+Fixes from an end-to-end run: notes repos, panel levels, a permission gap for `gh api`, and CI for this repo.
+- agent-hq: `/agent-hq:init` with `work.git = true` makes the notes either their own repo or tracked in the product
+  repo, never ignored and uncommitted. For an own repo it excludes the work root from the product repo, runs
+  `git init -b main` in the work root and commits the skeleton; for tracked notes it makes sure the work root is not
+  git-ignored. The work-root git question now also appears when the work root lies inside a product repo.
+- agent-hq: `hq.py doctor` checks the work root's git when `work.git = true`: ✗ if it is in no git work tree or is
+  ignored by the repo it is in (`git check-ignore`), with the fix (`git init` the work root, or un-ignore it).
+- agent-hq: expert-panel levels follow the risk: none for a small, clearly specified change without a design decision
+  (and every `fast:` task); small (2 roles) for a real design decision with limited blast radius; full (3–4 roles)
+  when a user-facing flow, architecture, security/permissions, data model/migrations or public contracts are
+  affected. The lead writes level and one-line reason into `design.md` before spawning. The panel review before the
+  push runs only after a panel: one role (the most relevant to the diff) at small, the same roles at full.
+- agent-hq: guard rule (e): a `gh api` call that writes (`-X`/`--method` POST, PUT, PATCH, DELETE in any position
+  and form such as `-XPOST` or `--method=POST`, or `-f`/`-F`/`--field`/`--raw-field`/`--input` without an explicit
+  GET) returns an "ask" decision naming the endpoint. The `Bash(gh api -X POST *)` permission prompt matched only one
+  word order. New optional profile key `[external_effects] api_allow` (path prefixes that may write without asking).
+- Repo: GitHub Actions CI (unit tests on Python 3.9 and 3.12, JSON manifests, `scripts/ci_check_refs.py` checks that
+  every `${CLAUDE_PLUGIN_ROOT}/…` path in the plugins exists); CI badge in the README.
+
 ## 0.2.1 — 2026-12-14
 Monorepos: repo entries may be subproject folders inside one git checkout.
 - agent-hq: `repos[].path` may point to a folder inside a git checkout; several entries may share one checkout and

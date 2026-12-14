@@ -882,6 +882,37 @@ class DoctorTests(GitTestCase):
             self.assertEqual(self.run_cli("doctor"), 0)
         self.assertMark("user.name and user.email not configured", hq.WARN)
 
+    def test_work_git_tracked_in_product_repo(self):
+        self.assertEqual(self.run_cli("doctor"), 0, self.out)
+        self.assertMark(f"work root {self.root} is tracked in the git repository {self.proj}", hq.OK)
+
+    def test_work_git_ignored_work_root_fails(self):
+        exclude = self.proj / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("notes/work/\n")
+        self.assertEqual(self.run_cli("doctor"), 1)
+        line = self.line("is git-ignored in")
+        self.assertTrue(line.startswith(hq.FAIL + " "), line)
+        self.assertIn("git init the work root", line)
+        self.assertIn("un-ignore it", line)
+        # own repo in the work root (still excluded from the product repo): ok
+        sh(self.root, "init", "-q", "-b", "main")
+        self.assertEqual(self.run_cli("doctor"), 0, self.out)
+        self.assertMark(f"work root {self.root} is its own git repository", hq.OK)
+
+    def test_work_git_outside_any_repo_fails(self):
+        shutil.rmtree(self.proj / ".git")
+        self.assertEqual(self.run_cli("doctor"), 1)
+        line = self.line("is not inside a git repository — git init the work root")
+        self.assertTrue(line.startswith(hq.FAIL + " "), line)
+        self.assertIn("[work] git = false", line)
+
+    def test_work_git_off_is_ok(self):
+        self.profile_path.write_text(DOCTOR_PROFILE.replace('root = "notes/work"', 'root = "notes/work"\ngit = false'))
+        shutil.rmtree(self.proj / ".git")
+        self.run_cli("doctor")
+        self.assertMark("work root git commits off", hq.OK)
+
     def test_worktree_dir_not_ignored(self):
         (self.proj / ".gitignore").write_text("")
         self.assertEqual(self.run_cli("doctor"), 0)

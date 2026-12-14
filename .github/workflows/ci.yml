@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Unit tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Configure git for the tests
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.com"
+          git config --global init.defaultBranch main
+      - name: Run unittest suites
+        run: |
+          set -e
+          for dir in plugins/agent-hq/scripts plugins/agent-hq/hooks plugins/stack-nextjs-pnpm/hooks plugins/kb-vault/scripts; do
+            echo "::group::$dir"
+            python -m unittest discover -s "$dir" -p 'test_*.py' -v
+            echo "::endgroup::"
+          done
+
+  manifests:
+    name: Manifests and plugin references
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: JSON manifests parse
+        run: |
+          set -e
+          files=$(find . -path ./.git -prune -o \( -path '*/.claude-plugin/*.json' -o -name hooks.json \) -type f -print)
+          test -n "$files"
+          for f in $files; do
+            echo "$f"
+            python -m json.tool "$f" > /dev/null
+          done
+      - name: Every ${CLAUDE_PLUGIN_ROOT} path exists
+        run: python scripts/ci_check_refs.py

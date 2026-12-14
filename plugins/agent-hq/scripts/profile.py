@@ -76,6 +76,7 @@ DEFAULTS: dict[str, Any] = {
         "ask": ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment",
                 "gh api -X POST", "gh api --method POST"],
         "standing_approvals": [],
+        "api_allow": [],
     },
     "models": {},
     "kb": {"root": "", "atlas_dir": ""},

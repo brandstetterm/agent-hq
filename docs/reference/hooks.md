@@ -6,7 +6,8 @@ Each guardrail hook rule: what it blocks, when it applies, the gist of its deny 
 ## How the guards work
 
 - Both guards are `PreToolUse` command hooks written in Python 3 standard library. They read the hook JSON on stdin
-  and either stay silent (allow) or print a deny decision. The deny reason starts with `agent-hq guard:` or
+  and either stay silent (allow) or print a deny decision (the core guard's rule (e) prints an ask decision: Claude
+  Code then shows you a permission prompt). The deny reason starts with `agent-hq guard:` or
   `stack-nextjs-pnpm guard:` and tells the agent what to do instead.
 - They apply to the main session and to every subagent, in every project where the plugin is enabled.
 - **Only commands count, not text.** A rule matches a word only in command position: at the start of a command or
@@ -31,6 +32,7 @@ Matcher: `Bash|Read`.
 | (b) client PIDs | `lsof -t…` (`-t`, `-ti`, `-ti:3000` …) without `-sTCP:LISTEN` | always | Without `-sTCP:LISTEN` it also returns clients such as browsers; use `lsof -ti tcp:<port> -sTCP:LISTEN` | none |
 | (c) read brake | `Read` of a text file longer than `[guardrails] read_max_lines` without `offset`/`limit`; `cat <file>` of such a file without a pipe or redirect | only with a profile, and only inside a subagent whose type is in `[guardrails] read_only_roles` (as `role` or `plugin:role`) | The file stays in context for every later turn; Grep first, then Read with offset/limit (or `sed -n`, `head`), or ask an `Explore` subagent | `AGENT_HQ_ALLOW_FULL_READ=1` |
 | (d) bot-round cap | `git push` (also `git -C <dir> push`, `cd <dir> && git push`) when `git config branch.<branch>.botRound` is above `[review] max_rounds` | always; the cap is 3 without a profile | The branch is past the bot-review round cap; stop fixing bot findings and report what is left to the owner | `AGENT_HQ_ALLOW_BOT_ROUND=1` |
+| (e) API writes ask | `gh api` calls that write: `-X`/`--method` `POST`, `PUT`, `PATCH`, `DELETE` in any position and form (`-X POST`, `-XPOST`, `--method=POST`, after the path too), or `-f`/`-F`/`--field`/`--raw-field`/`--input` (implicit POST) without an explicit `GET`/`HEAD`. A quoted method or endpoint counts as a write | always; endpoints that start with a path prefix in `[external_effects] api_allow` pass | Asks (does not deny): `gh api <METHOD> to <endpoint>` writes to another system and runs only with the owner's yes; add the path prefix to `api_allow` to allow it for good | `api_allow` |
 
 Notes:
 
@@ -40,8 +42,12 @@ Notes:
 - **Bot-round counter:** the `pr-shepherd` sets `git config branch.<branch>.botRound <n>` before the fix push of
   round n. To allow more rounds for one branch after you agreed, either push with the override or reset the counter
   (`git config --unset branch.<branch>.botRound`).
-- **Invalid profile:** the guard ignores it (with a note on stderr) and applies only (a), (b) and (d) with the
-  default cap.
+- **Invalid profile:** the guard ignores it (with a note on stderr) and applies only (a), (b), (d) with the
+  default cap and (e) with an empty allow-list.
+- **API writes:** `permissions.ask` patterns such as `Bash(gh api -X POST *)` match only that exact word order, so
+  `gh api repos/o/r/issues -X POST` or `gh api … -f title=x` slip past them. Rule (e) closes that gap; GraphQL
+  (`gh api graphql -f query=…`) counts as a write too, since a query and a mutation look the same. Mentions in
+  quoted text or heredoc bodies (a commit message) never match.
 
 ## Stack guard (`stack-nextjs-pnpm`, `hooks/guard_nextjs.py`)
 
@@ -66,7 +72,8 @@ project nothing is blocked.
 
 `/agent-hq:init` also merges `Bash(<cmd> *)` for every entry of `[external_effects] ask` into `permissions.ask` of the
 project's `.claude/settings.json`. That is a permission prompt, not a hook: Claude Code asks you before such a command
-runs, in every session of the project. See [Customize for a project](../how-to/customize-for-a-project.md).
+runs, in every session of the project. Those patterns match by word order only; the guard's rule (e) also catches
+the other forms of `gh api` writes. See [Customize for a project](../how-to/customize-for-a-project.md).
 
 ## Writing your own guard
 

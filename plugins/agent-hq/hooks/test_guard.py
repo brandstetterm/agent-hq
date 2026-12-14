@@ -132,6 +132,79 @@ class CommandRuleTests(EnvIsolated):
                          [["git", "push"], ["tail", "-3"], ["echo", "''"]])
 
 
+def decision(out):
+    return None if out is None else out["hookSpecificOutput"]["permissionDecision"]
+
+
+class ApiWriteTests(EnvIsolated):
+    ASKED = [
+        "gh api repos/a/b/issues -X POST -f title=x",
+        "gh api -X POST repos/a/b/issues",
+        "gh api -XPOST repos/a/b",
+        "gh api -X=PATCH repos/a/b",
+        "gh api --method POST repos/a/b/labels",
+        "gh api repos/a/b/labels --method=PUT",
+        "gh api repos/a/b/labels/x -X delete",
+        "gh api repos/a/b/issues -f title=x",
+        "gh api repos/a/b/issues -ftitle=x",
+        "gh api repos/a/b/pulls/1/comments -F body=@x",
+        "gh api repos/a/b/issues --field title=x",
+        "gh api repos/a/b/issues --raw-field=title=x",
+        "gh api repos/a/b/issues --input body.json",
+        "gh api repos/a/b/issues -f title='a b; gh x'",
+        "gh api graphql -f query='mutation { x }'",
+        "cd web && gh api repos/a/b/issues -H 'Accept: x' -X POST",
+        "echo ok | GH_TOKEN=1 gh api repos/a/b/issues -X POST",
+        "gh api \"repos/a/b/issues\" -X POST",                 # quoted endpoint cannot be checked
+        "gh api repos/a/b -X 'POST'",                          # quoted method cannot be checked
+    ]
+    PASSED = [
+        "gh api repos/a/b",
+        "gh api repos/a/b/pulls --paginate -q '.[].number'",
+        "gh api -X GET repos/a/b/search -f q=x",
+        "gh api repos/a/b/search --method=get -F q=x",
+        "gh api -X HEAD repos/a/b",
+        "git commit -m \"gh api -X POST\"",
+        "git commit -F - <<'EOF'\nfix: x\n\ngh api repos/a/b -X POST -f title=x\nEOF",
+        "echo gh api -X POST repos/a/b",
+        "grep -rn 'gh api' docs/",
+        "gh pr view 1 --json body",
+    ]
+
+    def test_asks(self):
+        for cmd in self.ASKED:
+            with self.subTest(cmd=cmd):
+                out = G.evaluate(bash(cmd), profile=None)
+                self.assertEqual(decision(out), "ask")
+                self.assertTrue(out["hookSpecificOutput"]["permissionDecisionReason"].startswith("agent-hq guard: "))
+
+    def test_passes(self):
+        for cmd in self.PASSED:
+            with self.subTest(cmd=cmd):
+                self.assertIsNone(G.evaluate(bash(cmd), profile=None))
+
+    def test_reason_names_endpoint_and_method(self):
+        r = G.evaluate(bash("gh api repos/a/b/issues -X POST -f title=x"), profile=None)
+        text = r["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("POST to repos/a/b/issues", text)
+        self.assertIn("api_allow", text)
+        r = G.evaluate(bash("gh api 'repos/a/b' -X DELETE"), profile=None)
+        self.assertIn("an endpoint in quotes", r["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_parse(self):
+        self.assertEqual(G.gh_api_write(["gh", "api", "repos/a/b", "-X", "patch"]), ("PATCH", "repos/a/b"))
+        self.assertEqual(G.gh_api_write(["gh", "api", "-H", "X: y", "repos/a/b", "-F", "a=1"]),
+                         ("POST", "repos/a/b"))
+        self.assertIsNone(G.gh_api_write(["gh", "api", "repos/a/b", "-i", "--paginate"]))
+
+    def test_allow_list(self):
+        self.assertTrue(G.api_allowed("repos/a/b/issues/1/labels", ["repos/a/b/issues"]))
+        self.assertTrue(G.api_allowed("/repos/a/b/issues", ["repos/a/b/issues/"]))
+        self.assertFalse(G.api_allowed("repos/a/bc/issues", ["repos/a/b"]))
+        self.assertFalse(G.api_allowed(None, ["repos"]))
+        self.assertFalse(G.api_allowed("repos/a/b", ["", "  "]))
+
+
 class GitTestCase(EnvIsolated):
     def setUp(self):
         super().setUp()
@@ -189,6 +262,24 @@ class BotRoundTests(GitTestCase):
     def test_no_counter_or_no_repo(self):
         self.assertIsNone(G.evaluate(bash("git push", cwd=str(self.repo)), profile=None))
         self.assertIsNone(G.evaluate(bash("git push", cwd=str(self.dir)), profile=None))
+
+
+class ApiAllowProfileTests(GitTestCase):
+    def test_profile_allow_list(self):
+        self.write_profile(PROFILE + '\n[external_effects]\napi_allow = ["repos/a/b/statuses", "/repos/a/b/check-runs"]\n')
+        cwd = str(self.dir)
+        self.assertIsNone(G.evaluate(bash("gh api repos/a/b/statuses/abc -f state=success", cwd=cwd)))
+        self.assertIsNone(G.evaluate(bash("gh api -X POST repos/a/b/check-runs", cwd=cwd)))
+        self.assertEqual(decision(G.evaluate(bash("gh api repos/a/b/issues -f title=x", cwd=cwd))), "ask")
+        # one allowed and one other write in the same command still asks
+        self.assertEqual(decision(G.evaluate(bash(
+            "gh api repos/a/b/statuses/abc -f s=1 && gh api repos/a/b/issues -X POST", cwd=cwd))), "ask")
+
+    def test_without_profile_asks(self):
+        self.assertEqual(decision(G.evaluate(bash("gh api -XPOST repos/a/b", cwd=str(self.dir)))), "ask")
+
+    def test_deny_wins_over_ask(self):
+        self.assertEqual(decision(G.evaluate(bash("gh api -X POST x && pkill node"), profile=None)), "deny")
 
 
 class ReadBrakeTests(GitTestCase):

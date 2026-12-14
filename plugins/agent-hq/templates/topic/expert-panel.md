@@ -1,6 +1,9 @@
 # Expert panel — <ID> <slug>
 
-Level: <small (2 roles) | full (3–4 roles)> · Assembled by the lead, reason: <1 sentence>
+Level: <small (2 roles) | full (3–4 roles)> · Reason (same line as in `design.md`): <1 sentence>
+
+<!-- small: a real design decision with limited blast radius. full: a user-facing flow, architecture,
+security/permissions, data model/migrations or public contracts are affected. No design decision → no panel. -->
 
 ## Roles and evidence (lead fills in — every role gets its **own** evidence)
 | Role | Angle | Evidence |
@@ -22,5 +25,5 @@ Only disagreement or additions to the other roles, with reasons. Otherwise "no d
 - **Consensus** → the lead decides, entry in the decision log of `design.md`.
 - **Dissent** → one question per point in the decision round with both positions (role + reason); lead's recommendation first.
 
-## Phase 3 — Panel review before the push (same roles, whole diff only)
-Blockers per the review rules, the rest follow-ups. Max 1 fix round, re-review of the fix diff only.
+## Phase 3 — Panel review before the push (whole diff only)
+Level small: one role, the one most relevant to the diff. Level full: the same roles. Blockers per the review rules, the rest follow-ups. Max 1 fix round, re-review of the fix diff only.

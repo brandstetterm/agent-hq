@@ -64,8 +64,8 @@ simpler alternative. Everything else is a follow-up.
 
 The fixed list is what makes review converge. Taste-based findings would produce a new round every time. Round two
 looks only at the fix diff, every finding and its decision stays in `ledger.md`, and after `review.max_rounds` the rest
-goes to you instead of looping. For larger changes, the expert panel that analysed the problem reviews the whole diff
-once more before the push, each from its own angle.
+goes to you instead of looping. When a panel ran (only for real design decisions; its level follows the risk), it
+reviews the whole diff once more before the push: one role at level small, the same roles at level full.
 
 ## Notes in your project, in plain Markdown
 

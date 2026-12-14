@@ -15,6 +15,7 @@ Every file in this repo follows these rules. If a rule here and a source file di
 ```
 agent-hq/                                  marketplace repo
   .claude-plugin/marketplace.json
+  .github/workflows/ci.yml  scripts/ci_check_refs.py   CI: unit tests (3.9, 3.12), manifests, plugin-root refs
   docs/CONVENTIONS.md  docs/{tutorial,how-to,reference,explanation}/  docs/visuals.html  docs/team.html
   plugins/
     agent-hq/                              core plugin (name: agent-hq)
@@ -72,7 +73,7 @@ pr_language = "en"               # language of PR text, issues, review comments
 
 [work]
 root = "notes/work"              # required: work_root, relative to the project root
-git = true                       # commit work_root after each stop (only if it is inside a git repo)
+git = true                       # commit work_root after each stop: own repo in work_root, or tracked (not ignored) in the product repo
 commit_paths_only = true         # commit only paths the session touched (no `git add -A`)
 
 [ids]
@@ -121,6 +122,7 @@ context_restart_pct = 60
 [external_effects]               # actions that always need the owner's explicit yes
 ask = ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment", "gh api -X POST", "gh api --method POST"]
 standing_approvals = ["push own draft PR branch", "fix pushes to own draft PRs", "CI rerun", "archive after merge"]
+api_allow = []                   # gh api path prefixes the guard lets write without asking
 
 [models]                         # optional per-role overrides, alias or full id
 # reviewer = "opus"
@@ -190,8 +192,8 @@ hq.py ... profile [--json]                                 prints the resolved p
                                                            resolved stack skill per repo (`--json`: repos[].stack_skill,
                                                            git_root, git_subdir)
 hq.py ... doctor                                           setup check, one line each ✓ ok / ! warning / ✗ error;
-                                                           exit 1 if any ✗ (profile, work root, repos, stack skills,
-                                                           gh, git user, worktree dir ignored)
+                                                           exit 1 if any ✗ (profile, work root, work root git, repos,
+                                                           stack skills, gh, git user, worktree dir ignored)
 ```
 Stages for `--stage`: `gates, reviewer, panel, ui-verifier, bot, owner, post-merge`.
 Teams: `build`, `office`. Columns match case-insensitively by prefix.
@@ -201,7 +203,8 @@ bracket tags, never free text.
 ## 9. Hooks
 Hook scripts are Python 3 stdlib, read the hook JSON from stdin, and answer per the Claude Code hook protocol
 (exit 0 = allow; PreToolUse deny via JSON `{"hookSpecificOutput":{"hookEventName":"PreToolUse",
-"permissionDecision":"deny","permissionDecisionReason":"…"}}`). Overrides by env var with prefix `AGENT_HQ_`
+"permissionDecision":"deny","permissionDecisionReason":"…"}}`; `"ask"` instead of `"deny"` hands the call to the
+owner's permission prompt). Overrides by env var with prefix `AGENT_HQ_`
 (e.g. `AGENT_HQ_ALLOW_FULL_READ=1`). Each guard has a unit test file that feeds sample JSON.
 
 ## 10. Versioning

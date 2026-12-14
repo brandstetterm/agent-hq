@@ -33,7 +33,7 @@ Do not preload stack skills or knowledge; name the stack skill per WP in the bri
 | Phase | Agent |
 |-------|-------|
 | Research | `agent-hq:researcher` |
-| Expert panel (analysis, rebuttal, panel review) | `agent-hq:expert` (role in the brief) |
+| Expert panel (analysis, rebuttal, panel review) | `agent-hq:expert` (role in the brief); level per process.md (none · small · full, by risk), written with a one-line reason into `design.md` before spawning |
 | Tests first | `agent-hq:test-writer` |
 | Implementation, fix rounds | `agent-hq:implementer` |
 | UI check (visible UI) | `agent-hq:ui-verifier` |

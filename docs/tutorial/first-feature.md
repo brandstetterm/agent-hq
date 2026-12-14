@@ -147,6 +147,7 @@ This runs `hq.py doctor`:
 ```text
 ✓ profile /home/you/greeter/.agent-hq/profile.toml (greeter, owner Alex)
 ✓ work root /home/you/greeter/notes/work
+✓ work root /home/you/greeter/notes/work is its own git repository
 ✓ repo api: /home/you/greeter/api (base main)
 ✓ repo api: stack python-uv → stack-python-uv:python-uv (plugin stack-python-uv installed)
 ✓ gh CLI authenticated
@@ -233,7 +234,7 @@ Now a task where your answer changes the result:
 
 ```text
 lead  B-002 created. Researcher is reading app/main.py and the tests.
-      Expert panel (full: senior developer, architect, test user) analysing independently.
+      Panel level full (the public API contract changes): senior developer, architect, test user.
       Panel agrees on the response shape; two points of dissent go to you.
 ```
 

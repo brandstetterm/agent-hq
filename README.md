@@ -8,6 +8,7 @@ Markdown in your repo. Extracted from a process that was sharpened on a producti
 
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/brandstetterm/agent-hq)](https://github.com/brandstetterm/agent-hq/releases)
+[![CI](https://github.com/brandstetterm/agent-hq/actions/workflows/ci.yml/badge.svg)](https://github.com/brandstetterm/agent-hq/actions/workflows/ci.yml)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff5a36)
 
 ![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 profile and notes in your repo](docs/img/overview.png)
@@ -267,7 +268,7 @@ profile. When a second project needs it, move it into this repo as `plugins/stac
 
 ## Status
 
-`0.2.1` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
+`0.2.2` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
 [issues](https://github.com/brandstetterm/agent-hq/issues). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License

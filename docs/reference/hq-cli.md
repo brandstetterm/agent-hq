@@ -305,6 +305,7 @@ line is `✗`. `/agent-hq:init --check` runs exactly this and reports the result
 |-------|---------|-----------|
 | Profile | not found or invalid | — |
 | Work root | missing, not writable, or `Desk.md`, `build/board.md`, `office/board.md` missing | — |
+| Work root git (`[work] git = true`) | the work root is not inside a git work tree, or the repo it is in ignores it (`git check-ignore`; hint: `git init -b main` in the work root for an own notes repo, or un-ignore it to track the notes in the product repo) | — |
 | Repos | none in the profile | — |
 | Per repo: path | path missing or not inside any git work tree; `base` exists neither locally nor as `origin/<base>` in the checkout the path belongs to | — |
 | Per repo: stack skill | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md") |
@@ -324,6 +325,7 @@ Use the env variable when you load plugins from a local clone.
 $ hq.py doctor
 ✓ profile /home/alex/shop/.agent-hq/profile.toml (shop, owner Alex)
 ✓ work root /home/alex/shop/notes/work
+✓ work root /home/alex/shop/notes/work is its own git repository
 ✓ repo web: /home/alex/shop/web (base main)
 ✓ repo web: stack nextjs-pnpm → stack-nextjs-pnpm:nextjs-pnpm (plugin stack-nextjs-pnpm installed)
 ✓ repo api: /home/alex/shop/api (base main)

@@ -58,8 +58,11 @@ the chat (≤ 10 lines) and stop; write nothing.
    uses in this chat, "Other".
 3. **Work root** — options: `notes/work` (recommended), `.agent-hq/work`, "Other" (path relative to the project root).
    Warn in the description if a choice lies inside a product repo (notes would land in product commits).
-4. Only if the chosen work root is not inside a git repo: **Version the work root with git?** — "Yes, git init
-   (recommended)" / "No" (→ `work.git = false`).
+4. **Version the work root with git?** Notes either live in their own repo (excluded from the product repo) or are
+   tracked in the product repo, never ignored and uncommitted. If the chosen work root is not inside a git repo:
+   "Yes, git init (recommended)" / "No" (→ `work.git = false`). If it lies inside a product repo: "Own git repo in
+   the work root, excluded from the product repo (recommended)" / "Tracked in the product repo (notes go into product
+   commits)" / "No git" (→ `work.git = false`). Skip the question if the work root already is the top of its own repo.
 5. Only if the worktree dir is not git-ignored: **Ignore `<worktree.dir>/`?** — "In `.git/info/exclude` (local to
    this clone, nothing to commit; recommended)" / "In `.gitignore` (shared with the team)" / "No". If all five
    questions apply, ask this one in a second card (a card holds at most four).
@@ -73,7 +76,19 @@ Also ask for corrections to the repo table only if detection was ambiguous (fold
    an existing profile: append only `[[repos]]` blocks whose `path` is missing.
 2. `.agent-hq/learnings.md` from `${CLAUDE_PLUGIN_ROOT}/templates/learnings.md`.
 3. Work root: `mkdir -p <work_root> && cp -Rn "${CLAUDE_PLUGIN_ROOT}/templates/work/." "<work_root>/"` (`-n` keeps
-   existing files). If approved: `git -C <work_root> init` and a first commit of the work root only.
+   existing files). Then, with `work.git = true`, per the owner's answer to question 4:
+   - **Own repo** (also the default when the work root is in no git repo): unless
+     `git -C <work_root> rev-parse --show-toplevel` already prints the work root itself, first append
+     `<work_root relative to the product checkout>/` once to that checkout's
+     `git rev-parse --path-format=absolute --git-path info/exclude` (only if the work root lies inside a product
+     repo), then `git -C <work_root> init -b main`, `git -C <work_root> add -A` and
+     `git -C <work_root> commit -m "chore: scaffold agent-hq work root"`.
+   - **Tracked in the product repo:** the work root must not be ignored there. If
+     `git -C <work_root> check-ignore -q .agent-hq-probe` succeeds, remove the matching entry (`git check-ignore -v`
+     names file and line) after telling the owner, or ask; never leave it ignored with `work.git = true`. No commit
+     here: the first `hq.py commit` records the skeleton.
+   With `work.git = false` nothing is initialized. The doctor (§5) reports ✗ when `work.git = true` but the work root
+   is in no git repo or is ignored by the repo it is in.
 4. Permissions: merge `Bash(<cmd> *)` for every entry of `[external_effects].ask` into `permissions.ask` of
    `.claude/settings.json` (create file/keys as needed, keep every other key and entry, no duplicates):
    ```bash

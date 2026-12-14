@@ -1048,6 +1048,33 @@ def doctor_worktree_ignored(doc: Doctor, prof) -> None:
                       f"recommended) or to {top / '.gitignore'} (shared)")
 
 
+def doctor_work_git(doc: Doctor, prof, root: Path) -> None:
+    """With [work] git = true the notes need a repo that tracks them: either their own repo (the work root is its
+    top, excluded from the product repo) or the product repo, which then must not ignore the work root."""
+    if not prof.work_git:
+        doc.add(OK, "work root git commits off ([work] git = false)")
+        return
+    if not root.is_dir():
+        return
+    res = git(root, "rev-parse", "--show-toplevel", check=False)
+    if res.returncode != 0:
+        doc.add(FAIL, f"[work] git is true but work root {root} is not inside a git repository — "
+                      f"git init the work root (git -C {root} init -b main, then commit the skeleton) "
+                      "or set [work] git = false")
+        return
+    top = Path(res.stdout.strip()).resolve()
+    if top == root.resolve():
+        doc.add(OK, f"work root {root} is its own git repository")
+        return
+    probe = os.path.relpath(root / ".agent-hq-probe", top)
+    if git(top, "check-ignore", "-q", probe, check=False).returncode == 0:
+        doc.add(FAIL, f"[work] git is true but work root {root} is git-ignored in {top} — notes commits would "
+                      f"fail or land nowhere: git init the work root (git -C {root} init -b main, own repo, "
+                      f"keep it excluded) or un-ignore it in {top} to track the notes there")
+    else:
+        doc.add(OK, f"work root {root} is tracked in the git repository {top}")
+
+
 def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
     doc = Doctor()
     try:
@@ -1081,6 +1108,7 @@ def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
     try:
         for repo in prof.repos:
             doctor_repo(doc, prof, repo)
+        doctor_work_git(doc, prof, root)
         doctor_tools(doc, prof.project_root)
         doctor_worktree_ignored(doc, prof)
     except HQError as e:  # git missing or unusable

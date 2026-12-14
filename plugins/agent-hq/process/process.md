@@ -77,8 +77,8 @@ are always the owner's.
       then the rest goes to the owner.
 6. **Pre-PR review round (optional)** — if the stack skill has a section "Pre-PR review round", run it before the
    first push (findings → implementer, lead gates, re-review of the fix diff).
-7. **Handoff** — lead first: handoff gates, for panel level small/full the **panel review** of the whole diff (same
-   roles, max 1 fix round), and the ID check `hq.py idcheck <worktree> origin/<base>` (hit → member fixes before the
+7. **Handoff** — lead first: handoff gates, the **panel review** of the whole diff only if a panel ran before (level
+   small: one role, the one most relevant to the diff; level full: the same roles; max 1 fix round), and the ID check `hq.py idcheck <worktree> origin/<base>` (hit → member fixes before the
    push; commit messages only via a new commit or a squash hint to the owner, never a history rewrite). Then
    `pr-shepherd`: verify branch base, push, draft PR with **risk card**. Then subscribe to PR events (see "Events").
    Review notice in the chat: `REVIEW READY: <ID>` + PR link + risk card + metrics line. Offer a local start with a
@@ -94,14 +94,17 @@ decision round. Gates, review and the stop before external effects stay.
 
 ## Expert panel (build)
 The lead assembles the team the task needs (template `expert-panel.md`, agent `agent-hq:expert`, role + its own
-evidence in the brief). The level goes into `design.md`:
-- **none** — fast lane, clear bug with proven root cause, pure mechanics.
-- **small (2 roles)** — bug with unclear root cause, or a visible UI change.
-- **full (3–4 roles)** — feature, new architecture, design implementation, cross-repo contract change.
+evidence in the brief). The level follows the risk, not the size of the task or the word "feature":
+- **none** — a small, clearly specified change with no design decision (and every `fast:` task).
+- **small (2 roles)** — a real design decision with limited blast radius.
+- **full (3–4 roles)** — a user-facing flow, architecture, security/permissions, data model/migrations or public
+  contracts (e.g. APIs, schemas, cross-repo contracts) are affected.
+Before spawning, the lead writes the level and a one-line reason into `design.md` (`Panel level: <level> — <reason>`).
 Typical roles: senior UI/UX designer, senior developer, architect, test user (uses the running app, no code).
 Flow: analysis in parallel and independent → **one** rebuttal round → the lead decides consensus itself, only dissent
 goes into the decision round. Implementation stays test-writer → implementer; the panel returns before the push as
-panel review. Counts toward `limits.max_parallel_agents`.
+panel review (level small: one role, the one most relevant to the diff; full: the same roles; none: no panel review).
+Counts toward `limits.max_parallel_agents`.
 
 ## The loop (office)
 Intake → research/review (`pr-reviewer`, `issue-writer`, `governance-analyst`, `researcher`) → draft in

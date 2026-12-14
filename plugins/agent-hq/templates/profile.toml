@@ -11,7 +11,7 @@ pr_language = "en"               # language of PR text, issues, review comments
 
 [work]
 root = "<work root>"             # required: work_root, relative to the project root
-git = true                       # commit work_root after each stop (only if it is inside a git repo)
+git = true                       # commit work_root after each stop: own repo in work_root, or tracked (not ignored) in the product repo
 commit_paths_only = true         # commit only paths the session touched (no `git add -A`)
 
 [ids]
@@ -63,6 +63,7 @@ context_restart_pct = 60         # lead restarts from resume.md at about this co
 [external_effects]               # actions that always need the owner's explicit yes
 ask = ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment", "gh api -X POST", "gh api --method POST"]
 standing_approvals = ["push own draft PR branch", "fix pushes to own draft PRs", "CI rerun", "archive after merge"]
+api_allow = []                   # gh api path prefixes that may write without asking, e.g. ["repos/acme/web/statuses"]
 
 [models]                         # optional per-role overrides, alias or full id
 # reviewer = "opus"

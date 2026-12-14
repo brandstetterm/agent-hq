@@ -26,7 +26,12 @@ backtick; quoted text and heredoc bodies never count, so a commit message may me
   (d) bot-review round cap: deny `git push` when `git config branch.<branch>.botRound` (set by the
       pr-shepherd before the fix push of round n) is above [review] max_rounds (default 3 without profile).
       Override: AGENT_HQ_ALLOW_BOT_ROUND=1.
-  Without a profile only (a), (b) and (d) with the default cap apply.
+  (e) API writes ask first: a `gh api` call that writes (an explicit -X/--method POST|PUT|PATCH|DELETE in any
+      position or form: `-X POST`, `-XPOST`, `--method POST`, `--method=POST`; or an implicit POST through
+      -f/-F/--field/--raw-field/--input without an explicit GET/HEAD) returns a PreToolUse "ask" decision naming
+      the endpoint, unless the endpoint starts with a path prefix from profile [external_effects] api_allow.
+      A method or endpoint in quotes cannot be checked and counts as a write.
+  Without a profile only (a), (b), (d) with the default cap and (e) with an empty allow-list apply.
 
 The guard fails open: malformed input or an internal error never blocks a tool call.
 """
@@ -117,6 +122,11 @@ def deny(reason: str) -> dict:
                                    "permissionDecisionReason": f"agent-hq guard: {reason}"}}
 
 
+def ask(reason: str) -> dict:
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                   "permissionDecisionReason": f"agent-hq guard: {reason}"}}
+
+
 # ---------------------------------------------------------------- (a) + (b): command rules
 
 LSOF_T = re.compile(r"-[a-rt-zA-Z]*t[a-zA-Z]*(?::\S*)?")  # -t, -ti, -nti, -ti:3000; not -sTCP:…
@@ -146,6 +156,85 @@ def command_rule(command: str) -> Optional[str]:
             return ("lsof -t without -sTCP:LISTEN also returns clients (e.g. browsers) connected to the port. "
                     "Use only listening PIDs: lsof -ti tcp:<port> -sTCP:LISTEN.")
     return None
+
+
+# ---------------------------------------------------------------- (e): gh api writes ask first
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+API_FIELD_FLAGS = {"-f", "-F", "--field", "--raw-field", "--input"}
+API_VALUE_FLAGS = {"-H", "--header", "-q", "--jq", "-t", "--template", "-p", "--preview", "--hostname", "--cache"}
+QUOTED = "''"  # what strip_quoted leaves of a quoted word
+
+
+def gh_api_write(words: list) -> Optional[tuple]:
+    """(method, endpoint) if the word list is a writing `gh api` call, else None. A quoted method or endpoint
+    (blanked by strip_quoted) cannot be checked: it counts as a write, its endpoint as None."""
+    if len(words) < 2 or os.path.basename(words[0]) != "gh" or words[1] != "api":
+        return None
+    method, implicit, endpoint = None, False, None
+    args, i = words[2:], 0
+    while i < len(args):
+        w = args[i]
+        if w in ("-X", "--method"):
+            method = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
+            continue
+        m = re.fullmatch(r"-X(.+)|--method=(.*)", w)
+        if m:
+            method = (m.group(1) or m.group(2) or "").lstrip("=")
+        elif w in API_FIELD_FLAGS:
+            implicit = True
+            i += 2
+            continue
+        elif re.match(r"(--field|--raw-field|--input)=", w) or re.fullmatch(r"-[fF].+", w):
+            implicit = True
+        elif w in API_VALUE_FLAGS:
+            i += 2
+            continue
+        elif not w.startswith("-") and endpoint is None:
+            endpoint = w
+        i += 1
+    if method is not None:
+        method = method.upper()
+        if method != QUOTED and method not in WRITE_METHODS:
+            return None
+        method = method if method != QUOTED else "a quoted method"
+    elif implicit:
+        method = "POST"
+    else:
+        return None
+    return method, (None if endpoint in (None, QUOTED) else endpoint)
+
+
+def api_allowed(endpoint: Optional[str], allow: list) -> bool:
+    """True if endpoint starts with one of the allow-list path prefixes (at a path boundary, leading / ignored)."""
+    if not endpoint:
+        return False
+    ep = endpoint.lstrip("/")
+    for prefix in allow:
+        p = str(prefix).strip().lstrip("/").rstrip("/")
+        if p and (ep == p or ep.startswith(p + "/") or ep.startswith(p + "?")):
+            return True
+    return False
+
+
+def api_ask_reason(command: str, allow: list) -> Optional[str]:
+    for words in command_segments(command):
+        hit = gh_api_write(words)
+        if hit is None:
+            continue
+        method, endpoint = hit
+        if api_allowed(endpoint, allow):
+            continue
+        target = endpoint or "an endpoint in quotes"
+        return (f"gh api {method} to {target} writes to another system. It is an external effect: it runs only "
+                "with the owner's explicit yes. To allow an endpoint for good, add its path prefix to "
+                "[external_effects] api_allow in .agent-hq/profile.toml.")
+    return None
+
+
+def api_writes(command: str) -> bool:
+    return any(gh_api_write(w) is not None for w in command_segments(command))
 
 
 # ---------------------------------------------------------------- (d): bot-review round cap
@@ -324,17 +413,24 @@ def evaluate(data: dict, profile: Any = _UNSET) -> Optional[dict]:
         if reason:
             return deny(reason)
     pushes = bool(command) and bool(push_dirs(command, cwd))
+    api = bool(command) and api_writes(command)
     if profile is _UNSET:
-        profile = load_profile(str(cwd)) if (pushes or data.get("agent_type")) else None
+        profile = load_profile(str(cwd)) if (pushes or api or data.get("agent_type")) else None
     if pushes:
         max_rounds = int(profile.data["review"]["max_rounds"]) if profile is not None else DEFAULT_MAX_ROUNDS
         reason = bot_round_reason(command, cwd, max_rounds)
         if reason:
             return deny(reason)
-    if profile is None:
-        return None
-    reason = read_brake(data, profile)
-    return deny(reason) if reason else None
+    if profile is not None:
+        reason = read_brake(data, profile)
+        if reason:
+            return deny(reason)
+    if api:
+        allow = list(profile.data["external_effects"].get("api_allow") or []) if profile is not None else []
+        reason = api_ask_reason(command, allow)
+        if reason:
+            return ask(reason)
+    return None
 
 
 def main() -> int:

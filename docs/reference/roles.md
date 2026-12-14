@@ -49,7 +49,8 @@ and which model they run on. Back to the [README](../../README.md).
 - **Purpose:** one member of the expert panel, playing exactly the role the brief names (senior UI/UX designer,
   senior developer, architect, test user or another the lead picks), arguing from its own evidence.
 - **Phases:** analysis (independent, does not read other panel files) → one rebuttal round (only disagreement or
-  additions) → panel review of the whole diff before the push (blocker rules).
+  additions) → panel review of the whole diff before the push (blocker rules; level small: one role, the one most
+  relevant to the diff; level full: the same roles).
 - **Brief:** role, evidence, phase, panel file path; for the test user the app's port and mode.
 - **Output:** `topics/<ID>-<slug>/panel/<role>.md`; handoff with recommendation, strongest reason, biggest risk,
   expected dissent.
