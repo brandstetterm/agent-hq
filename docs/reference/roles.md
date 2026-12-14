@@ -39,7 +39,8 @@ and which model they run on. Back to the [README](../../README.md).
 - **Purpose:** collect the facts for one topic: affected files, reusable patterns, open PRs or branches, risks, open
   questions with options and a recommendation. No solution design, no judgments about people.
 - **Brief:** task, result file path, which repos and docs; earlier topics only when named.
-- **Sources, cheapest first:** knowledge base (if kb-vault is installed), the repo's `rules` and `docs` from the
+- **Sources, cheapest first:** feature cards (if feature-atlas is installed) and notes, ADRs and concepts (if kb-vault is
+  installed), the repo's `rules` and `docs` from the
   profile, code via Grep/Glob, read-only `gh`, other repos only for `review.contract_pairs`, web only for library
   questions.
 - **Output:** `topics/<ID>-<slug>/research.md` from the `research.md` template.
@@ -107,7 +108,7 @@ and which model they run on. Back to the [README](../../README.md).
 
 - **Purpose:** close a finished topic.
 - **Brief:** topic, the files to summarize, worktrees and dev-server PIDs to remove, the `resume.md` line to drop,
-  and (with kb-vault) the durable knowledge to hand over.
+  and (with kb-vault) the durable knowledge to hand over. It never writes feature-atlas cards.
 - **Steps:** optional knowledge handover → `archive/<ID>-<slug>.md` (≤ 40 lines: summary, final decisions, links,
   metrics, follow-ups) → `hq.py summary` and `hq.py board … Done` → delete the topic folder → remove worktrees (blocked
   if they have uncommitted changes) → drop the resume line → follow-ups for the other team into its `inbox/`.

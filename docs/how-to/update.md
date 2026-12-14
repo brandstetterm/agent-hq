@@ -17,6 +17,7 @@ Back to the [README](../../README.md).
    claude plugin update agent-hq@agent-hq --scope project
    claude plugin update stack-typescript@agent-hq --scope project     # the packs you use
    claude plugin update kb-vault@agent-hq --scope project             # if installed
+   claude plugin update feature-atlas@agent-hq --scope project        # if installed
    ```
 
 3. Restart Claude Code. Plugins are loaded at session start; a running session keeps the old version.
@@ -32,6 +33,21 @@ Back to the [README](../../README.md).
 
 A running topic is safe to continue after an update: its state is in the work root, and the new lead picks it up with
 `/agent-hq:build-lead continue`.
+
+## 0.3 → 0.3.1 / kb-vault 0.1 → 0.2 (feature atlas split off)
+
+kb-vault 0.2 is the knowledge base only; the feature atlas moved into its own plugin, `feature-atlas` (on kb-vault).
+The core and the stack packs change only in wording.
+
+- **You use the atlas** (cards, `atlas.py` lookups, stale tracking): after updating, also install the new plugin and
+  run `/feature-atlas:feature-atlas-init` (see [Build a feature atlas](build-a-feature-atlas.md)):
+
+  ```bash
+  claude plugin install feature-atlas@agent-hq --scope project
+  ```
+
+  Your existing cards and `[kb] atlas_dir` stay as they are; feature-atlas reads them.
+- **You use only the knowledge base**, or neither: nothing to do.
 
 ## Migrate from 0.2 to 0.3 (layered stack packs)
 
@@ -67,7 +83,7 @@ A running topic is safe to continue after an update: its state is in the work ro
   plugins started at `0.1.0`.
 - `CHANGELOG.md` in the repo root lists the changes per plugin and release.
 - `claude plugin list` shows what is installed.
-- Stack packs and `kb-vault` declare a dependency on `agent-hq`. Update the core together with the packs.
+- Stack packs and `kb-vault` declare a dependency on `agent-hq`; `feature-atlas` depends on `kb-vault`. Update the core together with the packs.
 
 ## What an update changes, and what it never touches
 
@@ -88,6 +104,7 @@ projects automatically. Pick them up with the setup commands, which only add mis
 - `/agent-hq:init` — adds missing work-root files, missing `ask` permissions and the `CLAUDE.md` block if absent.
   `/agent-hq:init --refresh` only adds `[[repos]]` blocks for newly detected repos.
 - `/kb-vault:kb-vault-init` — adds missing vault template files.
+- `/feature-atlas:feature-atlas-init` — adds missing atlas files (see [Build a feature atlas](build-a-feature-atlas.md)).
 
 **New profile keys** have defaults, so an old profile keeps working. Add a key only when you want a value other than the
 default (see [Profile reference](../reference/profile.md)).

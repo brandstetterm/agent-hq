@@ -13,7 +13,8 @@ Every part of agent-hq, where it lives and what it does at runtime. Back to the 
 | **Stack skill** | `plugins/stack-*/` or your project's `.claude/skills/` | How to code, test, gate and run one toolchain; named in every brief ([Add a stack](../how-to/add-a-stack.md)) |
 | **Profile** | `.agent-hq/profile.toml` in your project | Everything project-specific; the plugins themselves contain no project facts ([Profile](profile.md)) |
 | **Learnings** | `.agent-hq/learnings.md` in your project | Project-only rules that `/agent-hq:retro` adds after your approval ([Learnings](../explanation/learnings.md)) |
-| **kb-vault** (optional) | `plugins/kb-vault/` | Long-term zones and a feature atlas with evidence, invariants and stale tracking ([Use kb-vault](../how-to/use-kb-vault.md)) |
+| **kb-vault** (optional) | `plugins/kb-vault/` | Long-term knowledge base: architecture, ADRs, implementation notes, concepts, meetings, glossary, inbox; grows along the way ([Use kb-vault](../how-to/use-kb-vault.md)) |
+| **feature-atlas** (optional, on kb-vault) | `plugins/feature-atlas/` | One card per feature with code evidence, dependencies, invariants and stale tracking; built in a separate, costly generation run ([Build a feature atlas](../how-to/build-a-feature-atlas.md)) |
 
 ## The 11 roles at a glance
 

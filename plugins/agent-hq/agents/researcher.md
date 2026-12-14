@@ -29,9 +29,11 @@ Collect the facts for exactly one topic and write them to the file your brief na
 - Is a cross-repo contract touched (shared types, schemas, checksums, enum vocabularies)?
 
 ## Knowledge base (optional)
-If the `kb-vault:kb-vault` skill is available, use it first: look up cards by terms, by owning file and by dependencies,
-then read only the matching cards. Lookups exclude the work zone; earlier topics only when the brief names them. Name the
-cards you used and their stale status in the result; verify statements from stale or "code changed" cards against current code.
+If the `feature-atlas:feature-atlas` skill is available, use it first: look up cards by terms, by owning file and by
+dependencies, then read only the matching cards. If the `kb-vault:kb-vault` skill is available, look up related ADRs,
+concepts and implementation notes. Lookups exclude the work zone; earlier topics only when the brief names them. Name the
+cards and notes you used and their stale status in the result; verify statements from stale or "code changed" cards
+against current code.
 
 ## Never
 No solution design, no judgments about people, no code changes, no `gh` write commands.

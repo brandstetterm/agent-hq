@@ -1,0 +1,22 @@
+{
+  "name": "feature-atlas",
+  "version": "0.1.0",
+  "description": "Optional feature atlas for agent-hq on top of kb-vault: one evidence-backed card per product feature, impact lookups (owner, deps), invariants, stale tracking after merges, and an agent pipeline that builds and verifies the cards.",
+  "keywords": [
+    "agent-hq",
+    "knowledge-base",
+    "feature-atlas",
+    "documentation",
+    "impact-analysis"
+  ],
+  "dependencies": [
+    "kb-vault"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Manuel Brandstetter",
+    "url": "https://github.com/brandstetterm"
+  },
+  "homepage": "https://github.com/brandstetterm/agent-hq",
+  "repository": "https://github.com/brandstetterm/agent-hq"
+}

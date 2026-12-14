@@ -34,7 +34,12 @@
     {
       "name": "kb-vault",
       "source": "./plugins/kb-vault",
-      "description": "Optional long-term knowledge base with a feature atlas next to the work notes."
+      "description": "Optional long-term knowledge base: architecture, ADRs, implementation notes, concepts, meetings, glossary and inbox zones."
+    },
+    {
+      "name": "feature-atlas",
+      "source": "./plugins/feature-atlas",
+      "description": "Optional generated feature atlas with code evidence, dependencies, invariants and stale tracking; on kb-vault, costly generation run."
     }
   ]
 }

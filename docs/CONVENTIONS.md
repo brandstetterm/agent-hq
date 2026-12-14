@@ -45,9 +45,15 @@ agent-hq/                                  marketplace repo
     stack-python/                          plugin (name: stack-python), depends on agent-hq
       skills/python/SKILL.md (+ references/*.md)
     kb-vault/                              plugin (name: kb-vault), depends on agent-hq
-      skills/kb-vault/SKILL.md  references/*.md
-      scripts/atlas.py (incl. index, init)  scripts/_toml.py  scripts/test_atlas.py
-      templates/vault/**  CARD_SPEC.md
+      skills/kb-vault/SKILL.md (+ references/zones.md)  skills/kb-vault-init/SKILL.md
+      scripts/vault.py (find, init)  scripts/_toml.py  scripts/test_vault.py
+      templates/vault/**
+    feature-atlas/                         plugin (name: feature-atlas), depends on kb-vault
+      skills/feature-atlas/SKILL.md (+ references/atlas.md)  skills/feature-atlas-init/SKILL.md
+      skills/atlas-build/SKILL.md (+ references/areas.md, briefs.md)
+      scripts/atlas.py (find, owner, deps, stale, marked, mark-stale, index, init)  scripts/inventory.py
+      scripts/_toml.py  scripts/test_atlas.py  scripts/test_inventory.py
+      templates/atlas/**  CARD_SPEC.md  READER_SPEC.md
 ```
 
 ## 3. Paths and variables
@@ -55,9 +61,10 @@ agent-hq/                                  marketplace repo
 - In skill and agent Markdown, reference plugin files as `${CLAUDE_PLUGIN_ROOT}/…`
   (e.g. `${CLAUDE_PLUGIN_ROOT}/process/process.md`, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py …`).
   Claude Code substitutes it in skill/agent bodies and hook commands. It is NOT set as an env var in Bash.
-- Cross-plugin references (a stack skill or kb-vault script from a core prompt) go by **skill name**, never by path:
+- Cross-plugin references (a stack skill or a kb-vault/feature-atlas script from a core prompt) go by **skill name**,
+  never by path:
   `agent-hq:…`, `stack-typescript:typescript`, `stack-react:react`, `stack-nextjs:nextjs`, `stack-python:python`,
-  `kb-vault:kb-vault`.
+  `kb-vault:kb-vault`, `feature-atlas:feature-atlas`.
 - Project-side files:
   - `.agent-hq/profile.toml` at the project root (the folder Claude is started in) — machine-readable profile.
   - `.agent-hq/learnings.md` — project-specific rules the retro adds (free Markdown, one bullet per rule).
@@ -132,7 +139,7 @@ api_allow = []                   # gh api path prefixes the guard lets write wit
 [models]                         # optional per-role overrides, alias or full id
 # reviewer = "opus"
 
-[kb]                             # only used when the kb-vault plugin is installed
+[kb]                             # only used with the kb-vault (root, exclude) and feature-atlas (atlas_dir) plugins
 root = "notes"                   # vault root (work.root usually sits inside it)
 atlas_dir = "Product/Feature Atlas"
 ```
@@ -188,7 +195,8 @@ their content; roles load the bases first and the layer wins where it differs.
 Every stack skill (pack or project-local) has these `##` sections in this order, so agents can say "read section
 Gates": `Coding conventions`, `Testing`, `Gates` (scoped per-WP gates, after-merge gates, handoff gates, forbidden
 commands), `Worktree` (create, install, remove), `Dev server` (start with PID, stop only own PID, cache cleanup),
-`Pre-PR review round` (optional), `Known pitfalls`. A section that does not apply says so in one line.
+`Pre-PR review round` (optional), `Known pitfalls`, then optionally `Entry points` (where behaviour starts:
+routes, CLI, workers). A section that does not apply says so in one line.
 Template: `plugins/agent-hq/templates/stack-pack/SKILL.md` (with guidance comments) and
 `templates/stack-pack/plugin.json` (for promoting a project skill into a marketplace pack
 `plugins/stack-<n>/skills/<n>/`, then `stack_skill = "stack-<n>:<n>"`).

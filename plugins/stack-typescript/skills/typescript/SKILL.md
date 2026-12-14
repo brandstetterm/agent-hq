@@ -168,5 +168,11 @@ Only when the profile sets `review.pre_pr_round = true` or learnings ask for it:
 - Low disk space breaks installs and builds silently; check before creating worktrees.
 - Port collisions: check with `lsof -i :<port> -sTCP:LISTEN` before starting; pick another port rather than killing.
 
+## Entry points
+Where behaviour starts (for researchers and atlas readers), from `package.json`:
+- `exports` / `main` / `module` / `types` — the public API of a library package; `bin` — CLI commands.
+- `scripts` (`start`, `dev`, `worker`, …) — the files a running process starts from.
+- In a monorepo, the workspace list (`pnpm-workspace.yaml` or `workspaces`) names the packages to check.
+
 Sources: typing rules adapted from Basarat Ali Syed, "TypeScript Deep Dive"
 (https://basarat.gitbook.io/typescript), licensed CC BY 4.0.

@@ -1,6 +1,6 @@
 ---
 name: kb-vault
-description: Look up and maintain the project's long-term knowledge base vault — the Feature Atlas (how a feature works, which feature a file belongs to, what depends on it), concepts, ADRs, implementation notes and meeting results. Use before answering how a product feature works or what a change affects, when briefing agents at intake, when a product pull request was merged (mark Feature Atlas cards stale), when stale cards should be refreshed, and when durable results of a topic should be stored in the vault.
+description: Look up and maintain the project's long-term knowledge base vault — architecture notes, concepts, ADRs, implementation notes, meeting results and glossary. Use before answering how something in the product works or why it was decided, when briefing agents at intake, and when durable results of a topic should be stored in the vault (archivist routing). For feature cards (which feature a file belongs to, what depends on it, stale cards) use the feature-atlas skill if that plugin is installed.
 ---
 
 # Knowledge base vault
@@ -11,39 +11,29 @@ inside the vault but is a different zone with different rules. When sources disa
 vault wins over the working state. Zone layout and routing: `references/zones.md`.
 Set it up with the `kb-vault:kb-vault-init` skill.
 
-All commands: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/atlas.py <command>` from the project folder (it finds the
-profile by walking up; `--profile PATH` overrides). Below, `atlas.py` stands for that call.
+Lookups: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/vault.py find <terms>` from the project folder (it finds the profile
+by walking up; `--profile PATH` overrides). Below, `vault.py` stands for that call.
 
 ## Look something up
 
 | Question | Command |
 |---|---|
-| What do we know about X? | `atlas.py find <terms>` — cards plus all other vault notes, skipping the working state (`--work` includes it; `--cards-only`, `--notes-only`, `--area A`) |
-| Which feature does this file or folder belong to? | `atlas.py owner <path>...` — accepts `key:path`, `<repo folder>/path`, absolute paths; follows moved files |
-| What does a feature depend on, what depends on it? | `atlas.py deps "<card title>"` |
-| Which cards are out of date? | `atlas.py stale [titles] [--area A] [--fetch]` (code compared), `atlas.py marked` (status not verified) |
+| What do we know about X? | `vault.py find <terms>` — every vault note that contains all terms, best first; skips the working state, `Meta/Templates/`, hidden folders and `[kb].exclude`. `--work` includes the working state, `--limit N` (default 8) |
+| How does feature X work, which feature owns this file, what depends on it? | the `feature-atlas:feature-atlas` skill, if the feature-atlas plugin is installed |
 
-Then read only the two or three notes that fit. Do not load `Feature Atlas - All Features.md` or `.index/atlas.json`
-into context.
-
-How far to trust a card:
-- `status: verified` and "code unchanged": use it and cite the card.
-- "CODE CHANGED since card" or `status: stale`: it describes an older state. Read it for orientation, check the
-  statements you rely on in the current code, and say that you did.
-- `status: draft` (or a note with `seed`): a starting point, not an agreed fact.
-- Flag values in production, runtime behaviour and usage numbers are never in the atlas.
+Then read only the two or three notes that fit. A note's frontmatter says how far to trust it: `status: active` with
+a recent `verified` date is current; `seed` and `draft` are starting points, not agreed facts; `stale` describes an
+older state, so check the statements you rely on in the current code and say that you did.
 
 ## Where it plugs into the agent-hq loop
 
 | Phase | Who | What |
 |---|---|---|
-| Intake | lead | `find` / `owner` / `deps` -> affected cards (with stale state), concepts, ADRs **and their `## Invariants`** go into the brief as "Known from the vault" |
-| Research | researcher | Vault is source one (`find` without `--work`; earlier topics only via `--work` when the brief says so); names the cards it used and their stale state |
-| Review | reviewer, expert panel | Treat a violated invariant from the brief as a blocker |
-| PR review | pr-reviewer | `owner <changed files>` -> affected features, dependencies, known findings |
-| Issue writing | issue-writer | Terms, routes and paths from the cards |
-| Merge detected | lead | `atlas.py mark-stale --repo <key> --pr <n>` -> cards set to `status: stale`, index rebuilt. No agent |
-| Close | archivist | Durable results go into the long-term zones as the brief says, before the topic folder is removed |
+| Intake | lead | `find` -> concepts, ADRs, architecture and implementation notes go into the brief as "Known from the vault" (with the feature atlas: also affected cards and their `## Invariants`) |
+| Research | researcher | Vault is source one (`find` without `--work`; earlier topics only via `--work` when the brief says so); names the notes it used |
+| Review | reviewer, expert panel | A rule from an ADR or concept quoted in the brief is checked like a requirement |
+| Issue writing | issue-writer | Terms from `Glossary/`, rules from `Product/` |
+| Close | archivist | Durable results go into the long-term zones as the brief says (routing table in `references/zones.md`), before the topic folder is removed |
 
 ## Store something
 
@@ -67,22 +57,7 @@ How far to trust a card:
 - **Concepts have one copy:** the note in `Product/Concepts/`. The topic folder links to it instead of holding a
   working copy. When the topic is archived, remove `source` lines that point into the working state. A rule that is
   proposed and not decided is marked as proposed.
-- **Invariants:** a card's `## Invariants` lists rules a change must never break. The lead quotes them in briefs;
-  reviewer and panel treat a violation as a blocker. Add or change one only after the owner confirmed it, with the
-  source.
 - **Binaries** (screenshots, PDFs, exports, logs) are gitignored. What must stay goes to `Meta/Attachments/`, filed
   by the archivist per its brief.
-- **Stale cards are refreshed in batches**, not per merge: on the owner's request or in a retro round, one verifier
-  agent per card. Procedure: `references/atlas.md`.
-- A finding from `Feature Atlas - Findings.md` that became an issue gets the issue link in that note.
-
-## Keep the Feature Atlas current
-
-- Product PR merged: `atlas.py mark-stale --repo <key> --pr <number>` (needs `gh` and `github` on the repo in the
-  profile). Without GitHub: `--range A..B` or `--files <paths>`. `--dry-run` shows what would happen.
-- After any manual card change: `atlas.py index` (rewrites `.index/atlas.json`, `Feature Atlas - All Features.md`
-  and the area table in `Feature Atlas.md`, and reports broken `depends_on`, duplicate titles, low evidence).
-- A new feature has no card: after a large merge, `atlas.py owner <new folder>` says "no card lists this path";
-  a card is then written to `${CLAUDE_PLUGIN_ROOT}/CARD_SPEC.md` and checked by a verifier.
-- Card format, evidence rules and status lifecycle: `${CLAUDE_PLUGIN_ROOT}/CARD_SPEC.md`. Script details and the
-  batch refresh: `references/atlas.md`.
+- The Feature Atlas folder (`[kb].atlas_dir`), if present, belongs to the feature-atlas plugin: write cards only as
+  its skills say.

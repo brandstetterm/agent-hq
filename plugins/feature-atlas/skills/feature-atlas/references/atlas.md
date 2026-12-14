@@ -9,15 +9,16 @@
 - Index: `<vault>/<atlas_dir>/.index/atlas.json` (gitignored, rebuilt by `atlas.py index` and after `mark-stale`):
   every card with title, area, status, maturity, summary, routes, endpoints, flags, depends_on, code_paths, commits,
   evidence count, path. For tools and dashboards; commands read the cards directly, so a missing index is harmless.
+- Areas: `<vault>/<atlas_dir>/atlas-areas.toml` (area slug, title, globs per repo key), written by the `atlas-build`
+  skill and read by `inventory.py`; it also decides which area a new folder belongs to on a rebuild.
 - Card format: `${CLAUDE_PLUGIN_ROOT}/CARD_SPEC.md`.
 
 ## Configuration (profile)
 
 ```toml
 [kb]
-root = "notes"                       # vault root, relative to the project root
-atlas_dir = "Product/Feature Atlas"  # inside the vault
-exclude = []                         # optional: more vault folders `find` skips
+root = "notes"                       # vault root, relative to the project root (kb-vault plugin)
+atlas_dir = "Product/Feature Atlas"  # inside the vault (feature-atlas plugin; this is also the default)
 
 [[repos]]                            # code_paths and commits use these keys
 key = "web"
@@ -27,8 +28,8 @@ github = "example-org/web"           # needed for mark-stale --pr
 remote = "origin"                    # optional, default origin
 ```
 
-`find` skips `[work].root` when it lies inside the vault, `Meta/Templates/`, hidden folders and the cards' own files
-(cards are searched separately).
+`find` searches the cards only (title, summary, routes, endpoints, flags, code paths, area). Other vault notes are
+found with the kb-vault skill's `find`.
 
 ## What the script knows and does not know
 
@@ -61,7 +62,5 @@ On the owner's request or in a retro round, not after every merge.
 
 ## Building an atlas from scratch
 
-Large job, plan it as its own topic: split the code into reading parts per area, one reader agent per part writes
-evidence-backed notes in the working state, one author agent per area turns notes into cards following the card spec,
-then one verifier per card. Set the baseline `commits` in `Feature Atlas.md` to the commits the readers saw, then
-`atlas.py index`.
+The `feature-atlas:atlas-build` skill: areas -> inventory -> cost card -> readers -> one author and one verifier per
+area -> findings, index, baseline. It is resumable and builds one area at a time by default.

@@ -86,7 +86,7 @@ are always the owner's.
    Review notice in the chat: `REVIEW READY: <ID>` + PR link + risk card + metrics line. Offer a local start with a
    real login only on request (recommend it when auth/login/permission paths changed). Board → Review. **Stop.**
 8. **Owner's review notes** (in the chat) → next round (back to 4) or Done. The lead detects merges itself (turn start
-   or PR event): `MERGED` → optional knowledge hook → `hq.py metrics build <ID> --pr <key>#<N> --write` → board Done →
+   or PR event): `MERGED` → atlas `mark-stale` (only with feature-atlas) → `hq.py metrics build <ID> --pr <key>#<N> --write` → board Done →
    archivist, **without asking** (ledger follow-ups go into the archive, `resume.md` points to them).
 9. **Close** — `archivist`: summarize the topic into `archive/` (incl. metrics block), remove its worktrees, update
    board/resume/balance via `hq.py`.
@@ -188,10 +188,12 @@ in the next decision round. No new feature flags without a decision.
   the only start point.
 
 ## Knowledge base (optional)
-Core works without it. If the kb-vault plugin is installed (skill `kb-vault:kb-vault` available): look up affected
-knowledge and its invariants at intake and name them in briefs; mark knowledge stale when a merge is detected; tell
-the archivist in its brief what durable knowledge to hand over. Details are in that skill. Precedence on conflict:
-code → long-term knowledge → work_root.
+Core works without it. Two optional plugins, each used only if its skill is available:
+- `kb-vault:kb-vault` (notes, ADRs, concepts, implementation notes): look up affected knowledge at intake and name it
+  in briefs; tell the archivist in its brief what durable knowledge to hand over.
+- `feature-atlas:feature-atlas` (feature cards, `owner`/`deps`, invariants, stale state): look up the cards owning the
+  affected files at intake and name them and their invariants in briefs; mark the cards stale when a merge is detected.
+Details are in those skills. Precedence on conflict: code → long-term knowledge → work_root.
 
 ## Measuring impact
 Activity (tokens, agent time) counts only together with results. `hq.py metrics` gives per topic: blockers per stage

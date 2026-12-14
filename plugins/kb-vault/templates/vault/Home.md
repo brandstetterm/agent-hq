@@ -16,7 +16,7 @@ this vault wins over the working notes of the agent teams.
 | [Architecture](<Architecture/README.md>) | How the system fits together, data flows |
 | [Decisions](<Decisions/README.md>) | Decisions with alternatives (ADRs) |
 | [Implementation Notes](<Implementation Notes/README.md>) | Concrete technical particulars and pitfalls |
-| [Product](<Product/README.md>) | Product rules, concepts and the [Feature Atlas](<Product/Feature Atlas/Feature Atlas.md>) |
+| [Product](<Product/README.md>) | Product rules and concepts |
 | [Meetings](<Meetings/README.md>) | Results of conversations and meetings |
 | [Glossary](<Glossary/README.md>) | Terms and abbreviations |
 | [Meta](<Meta/README.md>) | How this vault works, note templates, attachments |

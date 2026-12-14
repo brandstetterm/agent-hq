@@ -1,12 +1,12 @@
 {
   "name": "kb-vault",
-  "version": "0.1.1",
-  "description": "Optional long-term knowledge base for agent-hq: Markdown zones, a feature atlas with evidence and invariants, lookups and stale tracking.",
+  "version": "0.2.0",
+  "description": "Optional long-term knowledge base for agent-hq: Markdown vault zones and note templates, note lookup, and routing of durable results when a topic closes.",
   "keywords": [
     "agent-hq",
     "knowledge-base",
     "obsidian",
-    "feature-atlas"
+    "vault"
   ],
   "dependencies": [
     "agent-hq"

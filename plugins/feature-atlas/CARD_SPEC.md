@@ -1,8 +1,10 @@
 # Feature Atlas card spec
 
-The Feature Atlas is one Markdown note ("card") per product feature, grouped in one folder per area, inside the vault
-at `[kb].atlas_dir`. Readers are the owner and future agent sessions that use the atlas as their first source about
-the product. Write in English: plain, precise prose, no marketing language.
+The Feature Atlas is one Markdown note ("card") per product feature, grouped in one folder per area, inside the
+kb-vault knowledge base at `[kb].atlas_dir`. Readers are the owner and future agent sessions that use the atlas as
+their first source about the product. Write in English: plain, precise prose, no marketing language.
+Cards are written by an author agent from reader notes (`READER_SPEC.md`) and checked by a verifier; the
+`atlas-build` skill runs that pipeline.
 
 ## What a feature is
 
@@ -88,7 +90,7 @@ What the code does not answer.
 What was not checked (flag values in production, runtime behaviour, …).
 
 ## Verification
-Written by the verifier: date, commits, which statements were checked and what was corrected.
+Written by the verifier: date, commits, "N statements checked, M wrong", and one line per correction.
 ```
 
 ## Evidence rules
@@ -113,7 +115,7 @@ Plain Markdown links with relative paths: `[Report Export](<../Reports/Report Ex
 
 ## Area note
 
-`<atlas_dir>/<Area>/Area - <Area>.md`:
+`<atlas_dir>/<Area>/Area - <Area>.md`, where `<Area>` is the area title from `atlas-areas.toml`:
 
 ```markdown
 ---
@@ -141,13 +143,17 @@ Short narrative plus a Mermaid `flowchart` of the main components and data flows
 ## Not carded
 Capabilities that got no card, with the reason (internal helper, dead code, …).
 
+## Coverage
+Commits read, the reading parts the cards are based on, and files that were not read completely.
+
 ## Open questions
 ```
 
 ## Status lifecycle
 
 - `draft`: written, never checked by a verifier. A starting point, not an agreed fact.
-- `verified`: a verifier checked at least ten statements against the code at `commits` and fixed what was wrong.
+- `verified`: a verifier checked at least ten statements against the code at `commits` (all of them if the card has
+  fewer) and fixed what was wrong.
   (`active` is accepted as an older spelling.)
 - `stale`: files under `code_paths` changed after `commits`. Set by `atlas.py mark-stale`, which also writes
   `stale_since` and `stale_reason`. A refresh sets `status: verified`, new `commits` and `verified`, and removes both

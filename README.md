@@ -11,7 +11,7 @@ Markdown in your repo. Extracted from a process that was sharpened on a producti
 [![CI](https://github.com/brandstetterm/agent-hq/actions/workflows/ci.yml/badge.svg)](https://github.com/brandstetterm/agent-hq/actions/workflows/ci.yml)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff5a36)
 
-![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 your project's memory: decisions, research, review ledger, archive and learnings as Markdown in your repo](docs/img/overview.png)
+![agent-hq: 1 the core plugin with the workflow, 2 a stack skill for your tech stack (install a pack or create your own), 3 your project's memory: decisions, research, review ledger, archive and learnings as Markdown in your repo, plus an optional knowledge base and feature atlas](docs/img/overview.png)
 
 ## Why agent-hq
 
@@ -67,6 +67,10 @@ claude plugin install stack-typescript@agent-hq --scope project     # any TypeSc
 claude plugin install stack-react@agent-hq --scope project          # + React UI (Vite or any bundler)
 claude plugin install stack-nextjs@agent-hq --scope project         # + Next.js
 claude plugin install stack-python@agent-hq --scope project         # Python (pip, Poetry or uv)
+
+# optional, later: the knowledge base and the feature atlas (see "Your project's memory")
+claude plugin install kb-vault@agent-hq --scope project
+claude plugin install feature-atlas@agent-hq --scope project
 ```
 
 Stack packs are layers and install together: `stack-nextjs` needs `stack-react` and `stack-typescript`,
@@ -136,17 +140,18 @@ lead  Design rev 2 → 2 work packages. WP-01 test-writer: 6 failing tests.
 
 The pull request is half of what you get. The other half is a written record of **why** the code looks the way it
 does. It is committed next to the code, so it is still there in six months — for you, for a new teammate and for the
-next session. It comes in two layers:
+next session. It comes in three tiers; each one costs more and knows more than the one before:
 
-| | **Logbook** — `notes/work/`, always | **Handbook** — `notes/`, optional [`kb-vault`](docs/how-to/use-kb-vault.md) |
-|---|---|---|
-| Answers | What happened in B-014, and why? | How does our product work today? |
-| Organized | by task, in time order | by subject: architecture, architecture decision records (ADRs), implementation notes, concepts, a feature atlas with code evidence |
-| After writing | stays as it was — history | kept current; a merge marks affected feature cards stale |
-| Written by | every step of the loop (see below) | the lead, and the archivist when a topic closes: a real decision becomes an ADR, a pitfall an implementation note |
+| | **Logbook** — always | **Knowledge base** — optional | **Feature atlas** — optional |
+|---|---|---|---|
+| Plugin · folder | core · `notes/work/` | [`kb-vault`](docs/how-to/use-kb-vault.md) · `notes/` | [`feature-atlas`](docs/how-to/build-a-feature-atlas.md) · `notes/Product/Feature Atlas/` |
+| Answers | What happened in B-014, and why? | How is the system built, and what did we decide? | What does feature X do, which files belong to it, what depends on it, what must never break? |
+| Holds | one folder per task, archive note per PR | architecture, architecture decision records (ADRs), implementation notes, concepts, meetings | one card per feature with code evidence, dependencies and invariants |
+| Grows by | every step of the loop (see below) | itself: when a topic closes, the archivist files what lasts — a real decision becomes an ADR, a pitfall an implementation note | a separate generation run (`/feature-atlas:atlas-build`), then upkeep: a merge marks affected cards stale |
+| Cost | nothing extra | nothing extra | one large run with many agents; start with one area |
 
-Nothing moves between them: the logbook keeps its archive note, the handbook gets the lasting part in its own form.
-The handbook folder contains the logbook, so both open as one vault. In the loop:
+Nothing moves between tiers: the logbook keeps its archive note, the knowledge base gets the lasting part in its own
+form. All three open as one vault. In the loop:
 
 - **Decisions with their reasons**, not only the result: every question card, its options and your answer.
 - **Nothing lives only in a chat.** Subagents write their result to a file and hand the lead a short summary
@@ -154,8 +159,15 @@ The handbook folder contains the logbook, so both open as one vault. In the loop
 - **One archive note per topic**, linked to its PR: decisions, metrics, follow-ups.
 - **The team learns.** `/agent-hq:retro` reads the archive and turns repeated corrections into rules you approve
   (`learnings.md`), so the same mistake is not made twice.
-- **With the handbook**, the lead puts the affected feature cards, ADRs and invariants into every brief, and the
-  reviewer treats a broken invariant as a blocker.
+- **With the knowledge base**, research starts from what the team already wrote down instead of from zero.
+
+**Why a feature atlas, if it costs more?** Without it, every agent re-learns your product from the code on every task.
+With it, the lead puts the affected features, their dependencies and their invariants into the brief before work
+starts, and the reviewer treats a broken invariant as a blocker — the knowledge that otherwise lives only in people's
+heads and that agents break most often. Every claim carries `repo:path:line` evidence and is checked by a verifier
+during the build. Worth it for large or long-lived products, several repos with contracts between them, or several
+people on one codebase; skip it for small projects and prototypes. Details:
+[Build a feature atlas](docs/how-to/build-a-feature-atlas.md).
 
 It is plain Markdown in your repo — no database, no service. Search it with `grep`, open it as an
 [Obsidian](https://obsidian.md) vault, review it in a pull request. Which step writes what in the logbook:
@@ -297,7 +309,7 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 | | |
 |---|---|
 | **Tutorial** | [Your first feature with agent-hq](docs/tutorial/first-feature.md) |
-| **How-to** | [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Update](docs/how-to/update.md) |
+| **How-to** | [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Build a feature atlas](docs/how-to/build-a-feature-atlas.md) · [Update](docs/how-to/update.md) |
 | **Reference** | [Building blocks](docs/reference/building-blocks.md) · [Profile](docs/reference/profile.md) · [hq.py](docs/reference/hq-cli.md) · [Hooks](docs/reference/hooks.md) · [Roles](docs/reference/roles.md) |
 | **Explanation** | [Why agent-hq works this way](docs/explanation/why-agent-hq.md) · [Where learnings go](docs/explanation/learnings.md) |
 

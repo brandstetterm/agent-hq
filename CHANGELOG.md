@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.1 — 2026-12-14
+Project memory in three tiers: the logbook (core), the knowledge base (`kb-vault`) and the feature atlas, now its own
+plugin with a generator.
+- Marketplace: new plugin **`feature-atlas` 0.1.0** (depends on `kb-vault`): one card per feature with
+  `repo:path:line` evidence, dependencies and invariants. `atlas.py` (`find` over cards, `owner`, `deps`, `stale`,
+  `marked`, `mark-stale`, `index`, `init`), `CARD_SPEC.md`, skills `feature-atlas` (lookups, upkeep) and
+  `feature-atlas-init`. New skill **`atlas-build [area]`**: areas proposed by an agent and decided by the owner
+  (`atlas-areas.toml`), a deterministic inventory at pinned commits (`inventory.py plan|cost|status|findings|baseline|clean`),
+  a cost card before anything starts, readers per reading part (≤ 4 in parallel, `READER_SPEC.md`), one author and one
+  verifier per area, findings with claims checked/wrong. One area per run by default; resumable. Uses `graphify`
+  for a code graph when it is installed.
+- **`kb-vault` 0.2.0** is the knowledge base only: zones, templates, `kb-vault-init`, skill `kb-vault`, new
+  `vault.py find|init`. The atlas parts moved to `feature-atlas`; atlas users install it and run
+  `/feature-atlas:feature-atlas-init` (cards and `[kb] atlas_dir` stay as they are).
+- agent-hq: process, lead skills and roles tell the two apart — notes, ADRs and concepts through `kb-vault`; cards,
+  `owner`/`deps`, invariants and stale state through `feature-atlas`; `mark-stale` after a merge only with
+  feature-atlas. `init` names both optional tiers.
+- Stack packs: optional section "Entry points" (where behaviour starts) for researchers and atlas readers.
+- Docs: README "Your project's memory" (three tiers, why a feature atlas), hero, new how-to
+  [Build a feature atlas](docs/how-to/build-a-feature-atlas.md).
+
 ## 0.3.0 — 2026-12-14
 Layered stack packs: a repo may have several stacks, and the built-in packs split into a base and layers.
 - Marketplace: new packs `stack-typescript` (base for any TypeScript repo), `stack-react` (React UI layer, any

@@ -181,15 +181,16 @@ reviewer = "opus"
 researcher = "haiku"
 ```
 
-## `[kb]` (only with the kb-vault plugin)
+## `[kb]` (kb-vault and feature-atlas plugins)
 
 | Key | Type | Default | Example | Read by |
 |-----|------|---------|---------|---------|
-| `root` | string | `""` | `"notes"` | `atlas.py` (vault root); written by `/kb-vault:kb-vault-init` |
-| `atlas_dir` | string | `""` (atlas.py: `"Product/Feature Atlas"`) | `"Product/Feature Atlas"` | `atlas.py` |
-| `exclude` | list of strings | `[]` | `["Archive Old"]` | `atlas.py find`: vault folders to skip |
+| `root` | string | `""` | `"notes"` | kb-vault: `vault.py` (vault root), written by `/kb-vault:kb-vault-init`; feature-atlas: `atlas.py`, `inventory.py` (they need it) |
+| `exclude` | list of strings | `[]` | `["Archive Old"]` | kb-vault: `vault.py find`, vault folders to skip |
+| `atlas_dir` | string | `""` (scripts: `"Product/Feature Atlas"`) | `"Product/Feature Atlas"` | feature-atlas: `atlas.py`, `inventory.py`; written by `/feature-atlas:feature-atlas-init`. Atlas folder inside the vault |
 
-See [Use kb-vault](../how-to/use-kb-vault.md).
+`root` and `exclude` belong to kb-vault, `atlas_dir` to feature-atlas. See [Use kb-vault](../how-to/use-kb-vault.md)
+and [Build a feature atlas](../how-to/build-a-feature-atlas.md).
 
 ## Full example
 

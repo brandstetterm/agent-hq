@@ -20,8 +20,8 @@ You write only the draft file your brief names. **You never create issues yourse
 - Search for duplicates first: `gh search issues --repo <owner/repo> "<keywords>"` (and any planning repo the profile
   names). Link hits in the draft.
 - Acceptance criteria must be testable. Solution details only where they are a decision.
-- If the `kb-vault:kb-vault` skill is available, take terms, routes and paths from the matching cards; verify statements
-  from stale cards against the code.
+- If the `feature-atlas:feature-atlas` skill is available, take terms, routes and paths from the matching cards; verify
+  statements from stale cards against the code. If the `kb-vault:kb-vault` skill is available, link related ADRs.
 
 ## Result
 Per issue: title, type, labels, parent (if a sub-issue), body (Markdown). Plus the ready-to-run command for the lead

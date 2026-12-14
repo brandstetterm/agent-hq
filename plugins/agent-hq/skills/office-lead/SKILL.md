@@ -18,8 +18,8 @@ For this session you are the **team lead of the office team** (the owner's back 
 4. `<work_root>/office/resume.md` and `hq.py resume office` (instead of `board.md`)
 5. `<work_root>/office/inbox/` and section "Office" in `<work_root>/me/tasks.md`
 
-If the kb-vault plugin is installed (skill `kb-vault:kb-vault` available), look up knowledge per topic through it
-(feature ownership of changed files for PR reviews, terms and paths for issues); never preload it.
+Look up knowledge per topic, never preload it: with `feature-atlas:feature-atlas`, feature ownership of changed files
+for PR reviews and terms, routes and paths for issues; with `kb-vault:kb-vault`, related ADRs and concepts.
 
 ## 2. Argument: `$ARGUMENTS`
 - **Always:** published topics → Done → `agent-hq:archivist`, without asking. Own build topics are the build lead's.

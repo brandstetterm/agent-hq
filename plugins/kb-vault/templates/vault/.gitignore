@@ -1,5 +1,4 @@
-# kb-vault: generated index and editor state stay local
-.index/
+# kb-vault: generated files and editor state stay local
 .obsidian/workspace*.json
 .trash/
 .DS_Store

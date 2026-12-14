@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Look up and maintain a knowledge base vault and its Feature Atlas.
+"""Look up and maintain the Feature Atlas: one card per product feature inside the kb-vault knowledge base.
 
-  atlas.py [--profile P] find <terms...> [--area A] [--limit N] [--cards-only|--notes-only] [--no-stale] [--work]
+  atlas.py [--profile P] find <terms...> [--area A] [--limit N] [--no-stale]   search the cards
   atlas.py ... owner <file-or-dir...> [--no-stale]      which feature cards cover these files
   atlas.py ... deps <card title> [--no-stale]           what a feature depends on and what depends on it
   atlas.py ... stale [titles...] [--area A] [--fetch]   cards whose code changed since the commit they were written at
   atlas.py ... marked                                   cards that are not `status: verified`
   atlas.py ... mark-stale --repo KEY (--pr N | --range A..B | --files F...) [--reason T] [--dry-run]
   atlas.py ... index                                    rebuild the atlas index (.index/atlas.json + generated notes)
-  atlas.py ... init [--vault-root PATH] [--atlas-dir DIR]   add [kb] to the profile if missing, scaffold the vault
+  atlas.py ... init [--atlas-dir DIR] [--dry-run]       add [kb] atlas_dir if missing, scaffold the atlas notes
 
-Configuration comes from the agent-hq profile (`.agent-hq/profile.toml`): [kb].root (vault root), [kb].atlas_dir,
-[work].root (the working-state zone, skipped by `find` unless --work) and [[repos]] (key, path, base, github).
+Configuration comes from the agent-hq profile (`.agent-hq/profile.toml`): [kb].root (vault root, set by the kb-vault
+plugin), [kb].atlas_dir (atlas folder inside the vault, default "Product/Feature Atlas") and [[repos]] (key, path,
+base, github, remote). Other vault notes are searched with the kb-vault plugin's lookup, not here.
 Profile discovery: --profile PATH -> env AGENT_HQ_PROFILE -> walk up from the current folder.
 
 Stale checks compare each card's commit with `<remote>/<base>` of the local clone as last fetched (falls back to the
@@ -28,7 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -36,14 +37,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _toml  # noqa: E402  (tomllib, tomli or the built-in fallback parser)
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
-TEMPLATE_VAULT = PLUGIN_ROOT / "templates" / "vault"
-TEMPLATE_ATLAS_DIR = "Product/Feature Atlas"  # where the atlas lives inside templates/vault
+TEMPLATE_ATLAS = PLUGIN_ROOT / "templates" / "atlas"
 DEFAULT_ATLAS_DIR = "Product/Feature Atlas"
 INDEX_DIR = ".index"
 ENTRY_NOTE = "Feature Atlas.md"
 ALL_FEATURES = "Feature Atlas - All Features.md"
-TEMPLATES_ZONE = "Meta/Templates"
 VERIFIED = {"verified", "active"}  # `active` is the older spelling of `verified`
+AREAS_FILE = "atlas-areas.toml"
 AREAS_START, AREAS_END = "<!-- atlas:areas:start -->", "<!-- atlas:areas:end -->"
 
 
@@ -65,16 +65,13 @@ class Repo:
 class Config:
     profile: Path
     project_root: Path
-    vault: Path | None
+    vault: Path
     atlas_dir: str
-    work_root: Path | None
     repos: dict[str, Repo]
     aliases: dict[str, str]
-    exclude: list[str] = field(default_factory=list)
 
     @property
     def atlas(self) -> Path:
-        assert self.vault is not None
         return self.vault / self.atlas_dir
 
     @property
@@ -99,18 +96,21 @@ def find_profile(arg: str | None) -> Path:
     return p.resolve()
 
 
-def load_config(profile_arg: str | None, need_kb: bool = True) -> Config:
-    prof = find_profile(profile_arg)
+def read_profile(prof: Path) -> dict:
     try:
-        data = _toml.loads(prof.read_text(encoding="utf-8"))
+        return _toml.loads(prof.read_text(encoding="utf-8"))
     except _toml.TOMLDecodeError as e:
         sys.exit(f"{prof}: invalid TOML: {e}")
+
+
+def load_config(profile_arg: str | None) -> Config:
+    prof = find_profile(profile_arg)
+    data = read_profile(prof)
     root = prof.parent.parent
     kb = data.get("kb") or {}
-    vault = (root / kb["root"]).resolve() if kb.get("root") else None
-    if need_kb and vault is None:
-        sys.exit(f"{prof} has no [kb] root: run the kb-vault-init skill (`atlas.py init --vault-root PATH`)")
-    work = (data.get("work") or {}).get("root")
+    if not kb.get("root"):
+        sys.exit(f"{prof} has no [kb] root: set up the knowledge base first (kb-vault plugin, kb-vault-init skill)")
+    vault = (root / kb["root"]).resolve()
     repos, aliases = {}, {}
     for r in data.get("repos") or []:
         if not r.get("key") or not r.get("path"):
@@ -122,8 +122,7 @@ def load_config(profile_arg: str | None, need_kb: bool = True) -> Config:
         for alias in (repo.key, Path(rel).name, repo.github.rsplit("/", 1)[-1]):
             if alias and alias != ".":
                 aliases.setdefault(alias, repo.key)
-    return Config(prof, root, vault, (kb.get("atlas_dir") or DEFAULT_ATLAS_DIR).strip("/"),
-                  (root / work).resolve() if work else None, repos, aliases, list(kb.get("exclude") or []))
+    return Config(prof, root, vault, (kb.get("atlas_dir") or DEFAULT_ATLAS_DIR).strip("/"), repos, aliases)
 
 
 def toml_str(s: str) -> str:
@@ -146,8 +145,20 @@ def _strip_comment(v: str) -> str:
     if not v:
         return v
     if v[0] in "[{":
-        close = "]" if v[0] == "[" else "}"
-        return v[: v.rfind(close) + 1] if close in v else v
+        # cut at the bracket that closes the first one (a comment after it may contain brackets too)
+        depth, quote = 0, None
+        for i, ch in enumerate(v):
+            if quote:
+                quote = None if ch == quote else quote
+            elif ch in "'\"":
+                quote = ch
+            elif ch in "[{":
+                depth += 1
+            elif ch in "]}":
+                depth -= 1
+                if depth == 0:
+                    return v[: i + 1]
+        return v
     if v[0] in "'\"":
         end = v.find(v[0], 1)
         return v[: end + 1] if end > 0 else v
@@ -398,62 +409,26 @@ def resolve(cards: list[dict], title: str) -> dict:
 # Commands
 
 
-def excluded_prefixes(cfg: Config, work: bool) -> list[str]:
-    out = [TEMPLATES_ZONE + "/", *[e.strip("/") + "/" for e in cfg.exclude]]
-    if cfg.work_root and not work:
-        try:
-            out.append(cfg.work_root.relative_to(cfg.vault).as_posix() + "/")
-        except ValueError:
-            pass  # work root lies outside the vault: nothing to skip
-    return out
-
-
 def cmd_find(a, cfg: Config) -> None:
     data, toks = scan(cfg), tokens(a.terms)
-    base_commits = data["baseline"]
-    if not a.notes_only:
-        scored = []
-        for c in data["cards"]:
-            if a.area and c["area"].lower() != a.area.lower():
-                continue
-            title, summ, area = c["title"].lower(), c["summary"].lower(), c["area"].lower()
-            tech = " ".join(" ".join(c[k]) for k in ("routes", "endpoints", "flags", "code_paths")).lower()
-            score = sum(6 * (t in title) + 3 * (t in tech) + 2 * (t in summ) + (t in area) for t in toks)
-            if score:
-                every = all(t in title or t in summ or t in tech or t in area for t in toks)
-                scored.append((every, score, c))
-        scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
-        print(f"## Feature Atlas cards ({len(scored)} match, showing {min(a.limit, len(scored))})")
-        for _, _, c in scored[: a.limit]:
-            show(c, cfg, base_commits, not a.no_stale)
-        if scored and not a.no_stale:
-            print(f"  ({head_note(cfg)})")
-    if not a.cards_only:
-        skip = excluded_prefixes(cfg, a.work)
-        atlas_rel = cfg.atlas_dir + "/"
-        notes = []
-        for p in cfg.vault.rglob("*.md"):
-            rel = p.relative_to(cfg.vault).as_posix()
-            if any(x.startswith(".") for x in Path(rel).parts) or rel.startswith(tuple(skip)):
-                continue
-            if rel.startswith(atlas_rel) and ("/" in rel[len(atlas_rel):] or p.name == ALL_FEATURES):
-                continue  # cards are searched above; generated notes are noise
-            text = p.read_text(encoding="utf-8", errors="replace")
-            low, name = text.lower(), p.stem.lower()
-            score = sum(5 * (t in name) + min(low.count(t), 5) for t in toks)
-            if score and all(t in low or t in name for t in toks):
-                fm = frontmatter(text)[0]
-                meta = {k: fm[k] for k in ("type", "status", "verified", "updated", "version")
-                        if isinstance(fm.get(k), str) and fm[k]}
-                line = next((ln.strip() for ln in text.splitlines() if any(t in ln.lower() for t in toks)
-                             and not ln.startswith(("---", "tags", "  -"))), "")
-                notes.append((score, rel, meta, line))
-        notes.sort(key=lambda x: (-x[0], x[1]))
-        print(f"\n## Other vault notes ({len(notes)} match, showing {min(a.limit, len(notes))})")
-        for _, rel, meta, line in notes[: a.limit]:
-            print(f"- {rel}  [{', '.join(f'{k} {v}' for k, v in meta.items())}]")
-            if line:
-                print(f"    {line[:200]}")
+    scored = []
+    for c in data["cards"]:
+        if a.area and c["area"].lower() != a.area.lower():
+            continue
+        title, summ, area = c["title"].lower(), c["summary"].lower(), c["area"].lower()
+        tech = " ".join(" ".join(c[k]) for k in ("routes", "endpoints", "flags", "code_paths")).lower()
+        score = sum(6 * (t in title) + 3 * (t in tech) + 2 * (t in summ) + (t in area) for t in toks)
+        if score:
+            every = all(t in title or t in summ or t in tech or t in area for t in toks)
+            scored.append((every, score, c))
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    print(f"## Feature Atlas cards ({len(scored)} match, showing {min(a.limit, len(scored))})")
+    for _, _, c in scored[: a.limit]:
+        show(c, cfg, data["baseline"], not a.no_stale)
+    if scored and not a.no_stale:
+        print(f"  ({head_note(cfg)})")
+    if not scored:
+        print("  no card matches; other vault notes: the kb-vault skill's find")
 
 
 def normalise(cfg: Config, arg: str) -> tuple[Repo | None, str]:
@@ -780,7 +755,7 @@ def cmd_index(a, cfg: Config) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Init (profile [kb] + vault skeleton)
+# Init (profile [kb] atlas_dir + atlas notes)
 
 
 def merge_gitignore(src: Path, dest: Path, dry: bool) -> int:
@@ -789,19 +764,17 @@ def merge_gitignore(src: Path, dest: Path, dry: bool) -> int:
     if add and not dry:
         text = dest.read_text(encoding="utf-8")
         dest.write_text(text + ("" if text.endswith("\n") or not text else "\n")
-                        + "\n# added by kb-vault\n" + "\n".join(add) + "\n", encoding="utf-8")
+                        + "\n# added by feature-atlas\n" + "\n".join(add) + "\n", encoding="utf-8")
     return len(add)
 
 
-def scaffold(cfg: Config, dry: bool) -> tuple[list[str], list[str], int]:
+def scaffold(atlas: Path, dry: bool) -> tuple[list[str], list[str], int]:
     created, skipped, ignore_lines = [], [], 0
-    for src in sorted(TEMPLATE_VAULT.rglob("*")):
+    for src in sorted(TEMPLATE_ATLAS.rglob("*")):
         if not src.is_file() or src.name == ".DS_Store":
             continue
-        rel = src.relative_to(TEMPLATE_VAULT).as_posix()
-        if rel.startswith(TEMPLATE_ATLAS_DIR + "/"):
-            rel = cfg.atlas_dir + rel[len(TEMPLATE_ATLAS_DIR):]
-        dest = cfg.vault / rel
+        rel = src.relative_to(TEMPLATE_ATLAS).as_posix()
+        dest = atlas / rel
         if rel == ".gitignore" and dest.exists():
             ignore_lines = merge_gitignore(src, dest, dry)
             continue
@@ -809,51 +782,48 @@ def scaffold(cfg: Config, dry: bool) -> tuple[list[str], list[str], int]:
             skipped.append(rel)
             continue
         created.append(rel)
-        if dry:
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if src.suffix == ".md" and cfg.atlas_dir != TEMPLATE_ATLAS_DIR:
-            dest.write_text(src.read_text(encoding="utf-8").replace(TEMPLATE_ATLAS_DIR + "/", cfg.atlas_dir + "/"),
-                            encoding="utf-8")
-        else:
+        if not dry:
+            dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
     return created, skipped, ignore_lines
 
 
+def add_atlas_dir(prof: Path, atlas_dir: str, dry: bool) -> None:
+    """Insert `atlas_dir = "..."` right under the [kb] header of the profile (the table exists, the key does not)."""
+    lines = prof.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = next((i for i, ln in enumerate(lines) if re.match(r"^\s*\[kb\]\s*(#.*)?$", ln)), None)
+    if at is None:
+        sys.exit(f"{prof}: [kb] is not a plain `[kb]` table; add `atlas_dir = {toml_str(atlas_dir)}` to it by hand")
+    if not dry:
+        lines.insert(at + 1, f"atlas_dir = {toml_str(atlas_dir)}            # feature-atlas plugin\n")
+        prof.write_text("".join(lines), encoding="utf-8")
+
+
 def cmd_init(a, profile_arg: str | None) -> None:
     prof = find_profile(profile_arg)
-    data = _toml.loads(prof.read_text(encoding="utf-8"))
-    kb = data.get("kb")
-    if kb is None:
-        if not a.vault_root:
-            sys.exit(f"{prof} has no [kb] table: pass --vault-root PATH (relative to the project root)")
-        block = (f"\n[kb]                             # kb-vault plugin\nroot = {toml_str(a.vault_root)}\n"
-                 f"atlas_dir = {toml_str(a.atlas_dir or DEFAULT_ATLAS_DIR)}\n")
-        if not a.dry_run:
-            text = prof.read_text(encoding="utf-8")
-            prof.write_text(text + ("" if text.endswith("\n") else "\n") + block, encoding="utf-8")
-        print(f"profile: {'would add' if a.dry_run else 'added'} [kb] root = {a.vault_root!r}")
-        if a.dry_run:
-            print("(dry run: vault not scaffolded)")
-            return
-    elif not kb.get("root"):
-        sys.exit(f"{prof} has a [kb] table without `root`: add `root = \"<vault folder>\"` to it")
+    kb = read_profile(prof).get("kb") or {}
+    if not kb.get("root"):
+        sys.exit(f"{prof} has no [kb] root: set up the knowledge base first (kb-vault plugin, kb-vault-init skill)")
+    if kb.get("atlas_dir"):
+        print(f"profile: [kb] atlas_dir already set ({kb['atlas_dir']!r}), unchanged")
+        if a.atlas_dir and a.atlas_dir.strip("/") != str(kb["atlas_dir"]).strip("/"):
+            print(f"  note: --atlas-dir {a.atlas_dir!r} ignored, the profile wins")
     else:
-        print(f"profile: [kb] already present (root = {kb['root']!r}), unchanged")
-        if a.vault_root and Path(a.vault_root) != Path(kb["root"]):
-            print(f"  note: --vault-root {a.vault_root!r} ignored, the profile wins")
+        atlas_dir = (a.atlas_dir or DEFAULT_ATLAS_DIR).strip("/")
+        add_atlas_dir(prof, atlas_dir, a.dry_run)
+        print(f"profile: {'would add' if a.dry_run else 'added'} [kb] atlas_dir = {atlas_dir!r}")
+        if a.dry_run:
+            print("(dry run: atlas notes not scaffolded)")
+            return
     cfg = load_config(str(prof))
-    created, skipped, ignore_lines = scaffold(cfg, a.dry_run)
+    created, skipped, ignore_lines = scaffold(cfg.atlas, a.dry_run)
     verb = "would create" if a.dry_run else "created"
-    print(f"vault {cfg.vault}: {verb} {len(created)} files, kept {len(skipped)} existing"
+    print(f"atlas {cfg.atlas}: {verb} {len(created)} files, kept {len(skipped)} existing"
           + (f", {ignore_lines} .gitignore lines added" if ignore_lines else ""))
     for rel in created:
         print(f"  + {rel}")
-    inside_git = subprocess.run(["git", "-C", str(cfg.vault), "rev-parse", "--is-inside-work-tree"],
-                                capture_output=True, text=True).returncode == 0 if cfg.vault.exists() else False
-    print(f"git: vault is {'inside a git repo' if inside_git else 'NOT in a git repo (optional: git init it)'}")
-    if cfg.work_root and cfg.vault not in [cfg.work_root, *cfg.work_root.parents]:
-        print("note: [work].root lies outside the vault; `find --work` cannot reach it")
+    areas = cfg.atlas / AREAS_FILE
+    print(f"areas: {AREAS_FILE} {'present' if areas.exists() else 'missing (the atlas-build skill proposes areas)'}")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -863,15 +833,11 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--profile", help="path to .agent-hq/profile.toml (default: env AGENT_HQ_PROFILE, then walk up)")
     sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("find", help="search cards and vault notes")
+    s = sub.add_parser("find", help="search the cards")
     s.add_argument("terms", nargs="+")
     s.add_argument("--area")
     s.add_argument("--limit", type=int, default=8)
-    g = s.add_mutually_exclusive_group()
-    g.add_argument("--cards-only", action="store_true")
-    g.add_argument("--notes-only", action="store_true")
     s.add_argument("--no-stale", action="store_true", help="skip the git comparison")
-    s.add_argument("--work", action="store_true", help="also search the working-state zone ([work].root)")
     s.set_defaults(fn=cmd_find)
     s = sub.add_parser("owner", help="which cards cover these files or folders")
     s.add_argument("paths", nargs="+")
@@ -900,9 +866,9 @@ def main(argv: list[str] | None = None) -> None:
     s.set_defaults(fn=cmd_mark_stale)
     s = sub.add_parser("index", help="rebuild .index/atlas.json and the generated notes")
     s.set_defaults(fn=cmd_index)
-    s = sub.add_parser("init", help="add [kb] to the profile if missing and scaffold the vault (idempotent)")
-    s.add_argument("--vault-root", help="vault folder relative to the project root (only used when [kb] is missing)")
-    s.add_argument("--atlas-dir", help=f"atlas folder inside the vault (default {DEFAULT_ATLAS_DIR!r})")
+    s = sub.add_parser("init", help="add [kb] atlas_dir if missing and scaffold the atlas notes (idempotent)")
+    s.add_argument("--atlas-dir", help=f"atlas folder inside the vault (default {DEFAULT_ATLAS_DIR!r}; "
+                                       "only used when the profile has none)")
     s.add_argument("--dry-run", action="store_true")
     s.set_defaults(fn=None)
     a = p.parse_args(argv)

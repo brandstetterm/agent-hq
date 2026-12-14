@@ -1,6 +1,6 @@
 {
   "name": "stack-nextjs",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Next.js layer for agent-hq roles (builds on stack-react and stack-typescript): server/client components, server actions, caching, next build gate, next dev.",
   "keywords": [
     "agent-hq",

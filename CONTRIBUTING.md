@@ -12,7 +12,8 @@ plugins/stack-typescript/           base stack pack + scoped-test guard hook
 plugins/stack-react/                React layer pack (on typescript)
 plugins/stack-nextjs/               Next.js layer pack (on react + typescript)
 plugins/stack-python/               stack pack
-plugins/kb-vault/                   optional knowledge base: skills, atlas.py, vault templates
+plugins/kb-vault/                   optional knowledge base: skills, vault.py, vault templates
+plugins/feature-atlas/              optional feature atlas on kb-vault: skills, atlas.py, inventory.py, specs
 docs/                               this documentation (Diátaxis: tutorial, how-to, reference, explanation)
 CHANGELOG.md                        changes per plugin and release
 ```
@@ -24,7 +25,7 @@ Read [docs/CONVENTIONS.md](docs/CONVENTIONS.md) before changing any plugin file.
 - Everything in the plugins is **English**. No project names, people, organizations, ticket numbers or internal IDs.
   A rule that came from an incident is written as the general rule, without the incident.
 - Plugin files are read-only at runtime. Reference them as `${CLAUDE_PLUGIN_ROOT}/…` in skill and agent bodies and
-  hook commands; refer to other plugins only by skill name (`stack-python:python`, `kb-vault:kb-vault`).
+  hook commands; refer to other plugins only by skill name (`stack-python:python`, `kb-vault:kb-vault`, `feature-atlas:feature-atlas`).
 - All project configuration lives in the project's `.agent-hq/profile.toml`; plugin `userConfig` is not used.
 - Scripts and hooks: Python ≥ 3.9, standard library only (TOML via `tomllib`, `tomli` or the bundled `_toml.py`).
 - Agents: allowed frontmatter is `name, description, model, effort, tools, disallowedTools, skills, color, maxTurns`.
@@ -71,7 +72,8 @@ The scripts also run directly from the clone, against any project with a profile
 ```bash
 cd /path/to/test-project
 python3 /path/to/agent-hq/plugins/agent-hq/scripts/hq.py doctor
-python3 /path/to/agent-hq/plugins/kb-vault/scripts/atlas.py find login
+python3 /path/to/agent-hq/plugins/kb-vault/scripts/vault.py find login
+python3 /path/to/agent-hq/plugins/feature-atlas/scripts/atlas.py owner web/src/login.ts
 ```
 
 ## Tests and validation
@@ -83,6 +85,7 @@ python3 -m unittest discover -s plugins/agent-hq/scripts -p 'test_*.py'
 python3 -m unittest discover -s plugins/agent-hq/hooks -p 'test_*.py'
 python3 -m unittest discover -s plugins/stack-typescript/hooks -p 'test_*.py'
 python3 -m unittest discover -s plugins/kb-vault/scripts -p 'test_*.py'
+python3 -m unittest discover -s plugins/feature-atlas/scripts -p 'test_*.py'
 ```
 
 Validate the manifests, skills and agents:
@@ -114,7 +117,7 @@ To turn it into a PR:
    ticket or topic IDs, and anything that only makes sense in the source project.
 3. Check that it does not contradict `process/process.md`, the contracts or another role. A rule that changes the
    loop usually touches `process.md`, the lead contract and the lead skill together.
-4. Add or update tests if it changes `hq.py`, `profile.py`, `atlas.py` or a hook. Update the reference docs.
+4. Add or update tests if it changes `hq.py`, `profile.py`, `vault.py`, `atlas.py`, `inventory.py` or a hook. Update the reference docs.
 5. Add a `CHANGELOG.md` line and bump the plugin version (below).
 6. Open the PR with the proposal's problem, numbers and expected effect in the description, without project details.
 
@@ -132,5 +135,5 @@ New stack packs follow [Add a stack → Promote it to a marketplace pack](docs/h
 - **Major** (`1.0.0` onwards): profile keys removed or renamed, changed `hq.py` output that prompts parse, anything
   that needs a project to act.
 - `CHANGELOG.md` has one section per release with a line per plugin and change. Note what a project must do after
-  updating (new profile key, re-run `/agent-hq:init` or `/kb-vault:kb-vault-init` for new template files).
+  updating (new profile key, re-run `/agent-hq:init`, `/kb-vault:kb-vault-init` or `/feature-atlas:feature-atlas-init` for new template files).
 - A pack that needs a newer core says so in its changelog entry; its `plugin.json` keeps `"dependencies": ["agent-hq"]`.

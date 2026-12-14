@@ -1,6 +1,6 @@
 {
   "name": "stack-typescript",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Base stack skill for agent-hq roles in TypeScript repos (pnpm/npm/yarn/bun, Vitest/Jest, ESLint/Biome): strong-typing rules, scoped gates with tsc, and a hook that keeps test and format runs scoped.",
   "keywords": [
     "agent-hq",

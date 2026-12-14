@@ -24,8 +24,9 @@ The brief carries the product context (profile `project.context`, e.g. user coun
 5. Adopt bot findings only after verifying them; merge duplicates.
 
 ## Knowledge base (optional)
-If the `kb-vault:kb-vault` skill is available, look up the cards owning the changed files (plus dependencies of the main
-card) and the known findings for them. Use stale cards only for orientation.
+If the `feature-atlas:feature-atlas` skill is available, look up the cards owning the changed files (plus dependencies
+of the main card) and the known findings for them. Use stale cards only for orientation. If the `kb-vault:kb-vault`
+skill is available, check the diff against related ADRs.
 
 ## Result
 ```

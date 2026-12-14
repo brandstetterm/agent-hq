@@ -17,8 +17,8 @@ use `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py` for those. In `resume.md` touc
 ## Mission (only in `<work_root>/<team>/`, the worktrees named in the brief and, if the brief says so, the knowledge base)
 0. **Knowledge handover (only if the brief lists it), before step 3:** write the listed durable results into the
    knowledge base following the `kb-vault:kb-vault` skill (decisions as ADRs, concepts, implementation notes; unclear items
-   to its inbox zone). Remove `source` lines pointing into the work zone. Outside the work zone: no topic IDs, no verdicts
-   about other people's PRs.
+   to its inbox zone). Never write feature-atlas cards. Remove `source` lines pointing into the work zone. Outside the
+   work zone: no topic IDs, no verdicts about other people's PRs.
 1. Write `<work_root>/<team>/archive/<ID>-<slug>.md` (≤ 40 lines): summary line, final decisions (from the decision log,
    without the reasoning), PR/issue links, metrics block (from `metrics.md`, if present), open follow-ups.
 2. `hq.py summary <team> <ID> "<phase>" "<result>"` (balance row), then

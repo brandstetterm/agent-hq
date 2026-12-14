@@ -128,7 +128,8 @@ the built-in pack (`typescript`, `react`, `nextjs`, `python`) or the project-loc
   per stack (one line each); do not run it unasked. Until it exists the doctor reports ✗ for that repo.
 - Stack `other` → WPs there get no stack skill; the lead takes gates and worktree commands from
   `.agent-hq/learnings.md`.
-Mention the optional `kb-vault@agent-hq` plugin for long-term knowledge once. Finally run
+Mention the two optional tiers once: knowledge base `kb-vault@agent-hq` (grows along the way) and feature atlas
+`feature-atlas@agent-hq` (a separate, costlier generation run; see the feature-atlas how-to). Finally run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py doctor` and keep its ✗ / ! lines for the summary.
 
 ## 6. Summary (chat, ≤ 15 lines)

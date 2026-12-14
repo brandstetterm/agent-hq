@@ -139,3 +139,10 @@ Findings → implementer (small commits) → lead gates → re-review of the fix
 - `uv sync` without `--frozen` / `poetry lock` may rewrite the lockfile; never commit an unintended lockfile change.
 - pytest picks up the main checkout's package if the worktree's environment is not used — always `<run>` inside `<wt>`.
 - Mutable default arguments (`def f(x=[])`) and naive `datetime`s (no `tzinfo`) — use `None` defaults and aware times.
+
+## Entry points
+- Web routes: FastAPI `@app.get(...)` / `@router.post(...)` plus `include_router`; Flask `@app.route` / blueprints;
+  Django `urls.py` (`path(...)`, `include(...)`) pointing at views.
+- CLI commands: `[project.scripts]` in `pyproject.toml` (Poetry: `[tool.poetry.scripts]`) and `__main__.py`.
+- Workers and scheduled jobs: task decorators (e.g. Celery `@shared_task`), queue worker start commands, cron or
+  scheduler config in the repo or its deployment files.

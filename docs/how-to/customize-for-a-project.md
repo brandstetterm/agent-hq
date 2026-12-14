@@ -8,7 +8,7 @@ edit them.
 
 | File | Holds | Edited by |
 |------|-------|-----------|
-| `.agent-hq/profile.toml` | Machine-readable settings: repos, stacks, work root, IDs, limits, external effects | you (and `init`, `kb-vault-init`, `new-stack`, which only add) |
+| `.agent-hq/profile.toml` | Machine-readable settings: repos, stacks, work root, IDs, limits, external effects | you (and `init`, `kb-vault-init`, `feature-atlas-init`, `new-stack`, which only add) |
 | `.agent-hq/learnings.md` | Project rules in plain words, one bullet each | `/agent-hq:retro` after your approval, or you |
 
 After every change, check it:

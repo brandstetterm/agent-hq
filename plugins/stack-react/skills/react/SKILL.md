@@ -111,3 +111,8 @@ As in `stack-typescript:typescript` (its checklist), plus for UI diffs:
 - `act(...)` warnings in tests mean an un-awaited update: await the user-event call or use `findBy*`.
 - jsdom lacks `matchMedia`, `ResizeObserver`, `IntersectionObserver`, `scrollIntoView` — use the repo's test setup
   stubs, do not add per-test copies.
+
+## Entry points
+- The mount point: `createRoot(...).render(...)` in `src/main.tsx` / `src/index.tsx` (Vite: `index.html` script tag).
+- Router definitions (`createBrowserRouter`, `<Routes>`/`<Route>`, or a file-based `routes/` folder) — one route per screen.
+- Top-level providers and layout components wrapped around the router (state, data fetching, auth).

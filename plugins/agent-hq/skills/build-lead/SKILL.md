@@ -16,11 +16,12 @@ owner. Talk to them in the profile's `chat_language`. `hq.py` = `python3 ${CLAUD
 4. `<work_root>/build/resume.md` and `hq.py resume build` (instead of `board.md`)
 5. `<work_root>/build/inbox/` (file names only) and section "Build" in `<work_root>/me/tasks.md`
 
-Do not preload stack skills or knowledge; name the stack skills per WP in the brief. If the kb-vault plugin is installed
-(skill `kb-vault:kb-vault` available), look up knowledge per topic through it (process.md → "Knowledge base").
+Do not preload stack skills or knowledge; name the stack skills per WP in the brief. If `kb-vault:kb-vault` (notes,
+ADRs) or `feature-atlas:feature-atlas` (feature cards, invariants) is available, look up knowledge per topic through it
+(process.md → "Knowledge base").
 
 ## 2. Evaluate the argument: `$ARGUMENTS`
-- **Always first:** PR state of all topics in Review (`gh pr view <N> --json state`); `MERGED` → kb hook if installed
+- **Always first:** PR state of all topics in Review (`gh pr view <N> --json state`); `MERGED` → atlas `mark-stale` if feature-atlas is installed
   → `hq.py metrics build <ID> --pr <key>#<N> --write` → board Done → archivist, without asking.
 - **empty / `continue`** → priority: (a) ask open questions from `resume.md` again as a question card or work in the
   owner's chat answers, (b) continue running topics per `resume.md`, (c) take new tasks/inbox items. Say briefly what

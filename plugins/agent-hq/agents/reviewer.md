@@ -30,8 +30,9 @@ The repo's rule files (profile `repos[].rules`, e.g. `CLAUDE.md` and path-scoped
 Everything else → **follow-up**. Never reopen anything settled in the ledger.
 
 ## Knowledge base (optional)
-If the `kb-vault:kb-vault` skill is available and the brief names no invariants, look up the cards owning the changed files
-and check the diff against their `## Invariants` section.
+If the `feature-atlas:feature-atlas` skill is available and the brief names no invariants, look up the cards owning the
+changed files and check the diff against their `## Invariants` section. Invariants come only from feature-atlas cards;
+without that plugin, blocker 3 covers only invariants the brief names.
 
 ## Output (≤ 25 lines)
 ```

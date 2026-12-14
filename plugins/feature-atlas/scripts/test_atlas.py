@@ -1,6 +1,6 @@
 """Tests for atlas.py and _toml.py: temp vault + temp git repos, no network (a fake `gh` stands in for GitHub).
 
-Run: python3 -m unittest discover -s plugins/kb-vault/scripts -p 'test_*.py'
+Run: python3 -m unittest discover -s plugins/feature-atlas/scripts -p 'test_*.py'
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def card(area, title, *, code_paths, commits=None, old_fields="", depends="[]", 
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="kbvault-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="atlas-"))
         self.root = self.tmp / "proj"
         (self.root / ".agent-hq").mkdir(parents=True)
         self.profile = self.root / ".agent-hq" / "profile.toml"
@@ -116,33 +116,41 @@ class Base(unittest.TestCase):
 
 class InitTest(Base):
     def test_scaffold_is_idempotent_and_keeps_existing_files(self):
-        (self.vault / "Inbox").mkdir(parents=True)
-        (self.vault / "Inbox" / "README.md").write_text("mine\n")
-        (self.vault / ".gitignore").write_text("custom\n")
+        (self.atlas).mkdir(parents=True)
+        (self.atlas / "Feature Atlas - Findings.md").write_text("mine\n")
+        (self.atlas / ".gitignore").write_text("custom\n")
         out = self.run_atlas("init").stdout
-        self.assertIn("[kb] already present", out)
-        self.assertEqual((self.vault / "Inbox" / "README.md").read_text(), "mine\n")
+        self.assertIn("atlas_dir already set", out)
+        self.assertIn("atlas-areas.toml missing", out)
+        self.assertEqual((self.atlas / "Feature Atlas - Findings.md").read_text(), "mine\n")
         self.assertTrue((self.atlas / "Feature Atlas.md").exists())
-        self.assertTrue((self.vault / "Meta" / "Templates" / "ADR Template.md").exists())
-        ignore = (self.vault / ".gitignore").read_text()
+        self.assertFalse((self.vault / "Home.md").exists())  # the vault skeleton is kb-vault's
+        ignore = (self.atlas / ".gitignore").read_text()
         self.assertTrue(ignore.startswith("custom\n") and ".index/" in ignore)
         again = self.run_atlas("init").stdout
         self.assertIn("created 0 files", again)
-        self.assertEqual((self.vault / ".gitignore").read_text(), ignore)
+        self.assertEqual((self.atlas / ".gitignore").read_text(), ignore)
 
-    def test_adds_kb_table_when_missing_and_honours_atlas_dir(self):
-        self.profile.write_text(PROFILE.split("[kb]")[0] + PROFILE.split('atlas_dir = "Product/Feature Atlas"\n')[1])
-        r = self.run_atlas("init", ok=False)
-        self.assertNotEqual(r.returncode, 0)
-        self.run_atlas("init", "--vault-root", "notes", "--atlas-dir", "Atlas")
+    def test_adds_atlas_dir_under_kb_when_missing(self):
+        self.profile.write_text(PROFILE.replace('atlas_dir = "Product/Feature Atlas"\n', ""))
+        dry = self.run_atlas("init", "--atlas-dir", "Atlas", "--dry-run").stdout
+        self.assertIn("would add [kb] atlas_dir = 'Atlas'", dry)
+        self.assertNotIn("atlas_dir", self.profile.read_text())
+        self.run_atlas("init", "--atlas-dir", "Atlas")
         data = _toml.loads(self.profile.read_text())
-        self.assertEqual(data["kb"], {"root": "notes", "atlas_dir": "Atlas"})
+        self.assertEqual(data["kb"], {"root": "kb", "atlas_dir": "Atlas"})
         self.assertEqual(len(data["repos"]), 2)
-        entry = self.root / "notes" / "Atlas" / "Feature Atlas.md"
-        self.assertTrue(entry.exists())
-        self.assertIn("(<Atlas/Feature Atlas.md>)", (self.root / "notes" / "Home.md").read_text())
-        self.run_atlas("init", "--vault-root", "other")  # second run: profile wins, nothing duplicated
-        self.assertEqual(self.profile.read_text().count("[kb]"), 1)
+        self.assertTrue((self.vault / "Atlas" / "Feature Atlas.md").exists())
+        out = self.run_atlas("init", "--atlas-dir", "Other").stdout  # second run: profile wins
+        self.assertIn("ignored, the profile wins", out)
+        self.assertEqual(self.profile.read_text().count("atlas_dir"), 1)
+
+    def test_needs_kb_root(self):
+        self.profile.write_text(PROFILE.replace('root = "kb"\n', ""))
+        r = self.run_atlas("init", ok=False)
+        self.assertIn("kb-vault", r.stdout + r.stderr)
+        r = self.run_atlas("find", "x", ok=False)
+        self.assertIn("kb-vault", r.stdout + r.stderr)
 
 
 class AtlasTest(Base):
@@ -162,18 +170,19 @@ class AtlasTest(Base):
         (self.atlas / "Auth" / "Auth Login.md").write_text(card(
             "Auth", "Auth Login", code_paths="\n  - web:src/auth/login.ts\n", old_fields=f'web_commit: "{self.web_sha}"\n'))
         (self.atlas / "Auth" / "Area - Auth.md").write_text("---\ntype: feature-area\narea: \"Auth\"\n---\n# Area - Auth\n")
-        (self.vault / "Architecture" / "Streaming overview.md").write_text(
-            "---\ntype: note\nstatus: active\n---\n# Streaming overview\nHow streaming works end to end.\n")
-        (self.vault / "work" / "build").mkdir(parents=True)
-        (self.vault / "work" / "build" / "topic.md").write_text("streaming verdict draft\n")
+        (self.vault / "Architecture").mkdir(parents=True)
+        (self.vault / "Architecture" / "Streaming overview.md").write_text("# Streaming overview\nstreaming\n")
 
-    def test_find_skips_work_root_unless_asked(self):
+    def test_find_searches_cards_only(self):
         out = self.run_atlas("find", "streaming").stdout
+        self.assertIn("## Feature Atlas cards (1 match", out)
         self.assertIn("Chat Streaming", out)
-        self.assertIn("Architecture/Streaming overview.md", out)
         self.assertIn("code unchanged", out)
-        self.assertNotIn("work/build/topic.md", out)
-        self.assertIn("work/build/topic.md", self.run_atlas("find", "streaming", "--work").stdout)
+        self.assertNotIn("Streaming overview", out)
+        out = self.run_atlas("find", "login", "--area", "chat", "--no-stale").stdout
+        self.assertIn("(0 match", out)
+        self.assertIn("kb-vault", out)
+        self.assertIn("Auth Login", self.run_atlas("find", "login", "--no-stale").stdout)
 
     def test_owner_accepts_key_folder_and_absolute_paths(self):
         out = self.run_atlas("owner", "web:src/chat/stream.ts", "web/src/auth/login.ts",
@@ -267,7 +276,7 @@ class AtlasTest(Base):
         self.assertIn("| **Total** | **2** |", entry)
         for f in (flat, entry):
             self.assertNotIn("[[", f)
-        self.assertIn(".index/", (self.vault / ".gitignore").read_text())
+        self.assertIn(".index/", (self.atlas / ".gitignore").read_text())
 
 
 class TomlFallbackTest(unittest.TestCase):

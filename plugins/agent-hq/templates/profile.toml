@@ -69,6 +69,6 @@ api_allow = []                   # gh api path prefixes that may write without a
 [models]                         # optional per-role overrides, alias or full id
 # reviewer = "opus"
 
-[kb]                             # only used when the kb-vault plugin is installed
-# root = "notes"                 # vault root (work.root usually sits inside it)
-# atlas_dir = "Product/Feature Atlas"
+[kb]                             # only used when kb-vault / feature-atlas is installed
+# root = "notes"                 # vault root (work.root usually sits inside it); kb-vault
+# atlas_dir = "Product/Feature Atlas"   # feature-atlas only

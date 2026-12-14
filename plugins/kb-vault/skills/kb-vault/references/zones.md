@@ -11,7 +11,7 @@ vault's own `Meta/Knowledge Base Guide.md`.
 | `Implementation Notes/` | Concrete technical particulars, pitfalls, workarounds | timeless subject title |
 | `Product/` | User needs, product rules | subject title |
 | `Product/Concepts/` | Concepts and proposals: `type: concept`, `status: draft\|active`, `version`; row in `Concepts.md` | concept title |
-| `Product/Feature Atlas/` (`[kb].atlas_dir`) | One card per feature, see the card spec | `<Area>/<Card title>.md` |
+| `Product/Feature Atlas/` (`[kb].atlas_dir`) | Only with the feature-atlas plugin: one card per feature, written and refreshed by its skills | `<Area>/<Card title>.md` |
 | `Meetings/` | Results of conversations: decisions, open questions, follow-ups | `YYYY-MM-DD - Topic.md` |
 | `Glossary/` | Terms and abbreviations | the term |
 | `Meta/` | Knowledge Base Guide, `Templates/`, `Attachments/` (binaries that must stay) | — |
@@ -30,7 +30,7 @@ vault's own `Meta/Knowledge Base Guide.md`.
 | Decision with alternatives the owner took | new ADR in `Decisions/` |
 | Non-obvious mechanism or pitfall found while building | `Implementation Notes/` |
 | Concept that was agreed or changed | update the single note in `Product/Concepts/` |
-| New or changed invariant the owner confirmed | `## Invariants` of the card (lead only) |
+| New or changed invariant the owner confirmed | `## Invariants` of the feature card (lead only; feature-atlas plugin), else the concept or ADR it belongs to |
 | Diagram or screenshot a note depends on | `Meta/Attachments/`, linked from that note |
 | Review verdicts, ids, board state, drafts | stay in the working state (archive), never here |
 

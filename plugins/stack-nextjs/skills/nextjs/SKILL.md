@@ -91,3 +91,10 @@ As in `stack-react:react`, plus for Next.js diffs:
 - **`redirect()`/`notFound()` throw** — do not wrap them in `try/catch` that swallows the error.
 - **Edge runtime** (middleware, `runtime = "edge"`) lacks Node APIs; libraries using `fs`/`crypto` break there.
 - An env guard test can fail in CI when a new `NEXT_PUBLIC_*` key is added without registering it.
+
+## Entry points
+- App Router: `app/**/page.tsx` (screens), `layout.tsx`, `app/**/route.ts` (HTTP handlers per method).
+- Pages Router: `pages/**/*.tsx` and `pages/api/**` (API routes).
+- `middleware.ts` at the root or in `src/` — runs before matching requests (see its `config.matcher`).
+- Server actions: functions in files or bodies marked `"use server"`, called from forms and client components.
+- `next.config.*` — redirects, rewrites and headers that change where a request lands.

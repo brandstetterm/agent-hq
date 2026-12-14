@@ -1,6 +1,6 @@
 {
   "name": "stack-react",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "React UI layer for agent-hq roles (builds on stack-typescript): components, Testing Library, design tokens, accessibility, dev server and UI checks.",
   "keywords": [
     "agent-hq",
