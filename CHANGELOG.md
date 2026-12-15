@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — unreleased
+## 0.4.0 — 2026-12-15
 The build loop becomes a state machine, and gates are enforced instead of requested.
 - agent-hq: **own gates** as `[[gates]]` in the profile. `gates.py` runs them on the changed files and records the result
   for the commit; guard rule (f) refuses `git push` and `gh pr create` without a green record. `mode = "report"` for
