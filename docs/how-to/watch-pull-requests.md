@@ -5,8 +5,9 @@ wakes the lead and how to mute bots that comment without a finding. Back to the 
 
 ## What happens by default
 
-The lead starts `pr_watch.py` in the background. It asks GitHub every 5 minutes through your `gh` login, only reads, and
-costs no tokens while nothing happens. It ends on an event, and its end wakes the lead:
+The lead starts `pr_watch.py` in the background. It asks GitHub through your `gh` login: every minute while
+checks run, otherwise every 5 minutes. It only reads and costs no tokens while nothing happens. It ends on an event, and
+its end wakes the lead:
 
 | Event | Notes |
 |-------|-------|

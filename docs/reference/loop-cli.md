@@ -71,7 +71,7 @@ Polls the topic's PRs with `gh` and ends on the first event. Guide:
 | Option | Meaning |
 |--------|---------|
 | `--pr SPEC` | `web#12` (repo key), `owner/repo#12`, a PR URL, or `12` if the profile has one GitHub repo. Repeat for more; remembered afterwards |
-| `--interval S` | Seconds between polls, at least 60 |
+| `--interval S` | Seconds between polls, at least 60. While checks run it polls every 60 seconds |
 | `--max-hours H` | Ends after this time, default 72 |
 | `--once` | One poll, then end |
 
