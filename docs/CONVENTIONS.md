@@ -16,7 +16,7 @@ Every file in this repo follows these rules. If a rule here and a source file di
 agent-hq/                                  marketplace repo
   .claude-plugin/marketplace.json
   .github/workflows/ci.yml  scripts/ci_check_refs.py   CI: unit tests (3.9, 3.12), manifests, plugin-root refs
-  docs/CONVENTIONS.md  docs/{tutorial,how-to,reference,explanation}/  docs/visuals.html  docs/team.html
+  docs/CONVENTIONS.md  docs/{tutorial,how-to,reference,explanation}/  docs/visuals.html  docs/team.html  docs/loop-panel.mjs
   plugins/
     agent-hq/                              core plugin (name: agent-hq)
       .claude-plugin/plugin.json
@@ -33,11 +33,18 @@ agent-hq/                                  marketplace repo
       skills/init/SKILL.md
       skills/new-stack/SKILL.md            drafts a project-local stack skill .claude/skills/stack-<name>/
       agents/<role>.md                     11 roles (see §6)
-      scripts/hq.py  scripts/profile.py  scripts/test_*.py
-      hooks/hooks.json  hooks/guard.py  hooks/test_guard.py
+      skills/add-gate/SKILL.md             adds a [[gates]] entry, tries it, starts it in report mode
+      process/loop.toml                    the build loop as a graph (project changes: .agent-hq/loop.toml)
+      scripts/hq.py  scripts/profile.py  scripts/gates.py  scripts/loop.py  scripts/pr_watch.py
+      scripts/test_*.py  scripts/_fixture.py (test project shared by the tests)
+      hooks/hooks.json  hooks/guard.py  hooks/loop_stop.py  hooks/test_*.py
+    loop-panel/                            plugin (name: loop-panel), depends on agent-hq; a mod (TypeScript)
+      hooks/hooks.json  hooks/register.tsx  layout.ts  gates.ts  *.test.ts(x)  types/index.d.ts
+      scripts/export.py                    finds the installed core and runs its `loop.py export`
     stack-typescript/                      plugin (name: stack-typescript), depends on agent-hq; base layer
       skills/typescript/SKILL.md (+ references/*.md)
       hooks/hooks.json hooks/guard_typescript.py hooks/test_guard_typescript.py
+      templates/gates/mutation.py          gate script that add-gate copies into a project
     stack-react/                           plugin (name: stack-react), layer on stack-typescript
       skills/react/SKILL.md
     stack-nextjs/                          plugin (name: stack-nextjs), layer on stack-react + stack-typescript
@@ -68,9 +75,12 @@ agent-hq/                                  marketplace repo
 - Project-side files:
   - `.agent-hq/profile.toml` at the project root (the folder Claude is started in) — machine-readable profile.
   - `.agent-hq/learnings.md` — project-specific rules the retro adds (free Markdown, one bullet per rule).
+  - `.agent-hq/loop.toml` (optional) — changes to the loop graph; `.agent-hq/gates/` (optional) — gate scripts.
+  - `.agent-hq/.state/` — runtime state of gates.py, loop.py and pr_watch.py; ignores itself in git.
   - `work_root` (from the profile) — the notes folder.
 - Scripts find the profile by: `--profile PATH` → env `AGENT_HQ_PROFILE` → walk up from cwd looking for
-  `.agent-hq/profile.toml`. Relative paths in the profile are relative to the folder that contains `.agent-hq/`.
+  `.agent-hq/profile.toml`. gates.py, loop.py, pr_watch.py and the push gate use `Profile.for_checkout`: from a team
+  worktree that is the profile beside the main checkout, never the worktree's own copy. Relative paths in the profile are relative to the folder that contains `.agent-hq/`.
 - Plugin `userConfig` is NOT used (its values are stored per user, not per project). All config is in the profile.
 
 ## 4. Profile (`.agent-hq/profile.toml`) — schema
@@ -120,8 +130,26 @@ design_source = "figma"          # figma | none
 [review]
 max_rounds = 3
 pre_pr_round = false             # run the stack skills' "Pre-PR review round" before the first push
-extra_gates = []                 # e.g. ["uv run poe complexity"] run by the lead with the gates
+extra_gates = []                 # legacy: run by hand, not enforced; use [[gates]]
 contract_pairs = []              # e.g. ["web:types/api.ts <-> api:app/schemas.py"]
+
+[[gates]]                        # one block per check; run by gates.py, enforced by the guard hook
+name = "types"                   # required, kebab-case, unique per repo
+run = "pnpm exec tsc --noEmit"   # required; placeholders {changed} {base} {wt} {project}
+repo = "web"                     # default: every repo
+files = []                       # patterns; default: all changed files
+when = "wp"                      # wp | handoff
+mode = "block"                   # block | report
+on_fail = ""                     # role that gets the output; default implementer
+timeout = 900
+
+[loop]
+enforce = "block"                # block | warn | off
+
+[[review_bots]]                  # read by pr_watch.py; needs login or ignore
+name = "Acme Review"
+login = "acme-review"
+ignore = "\\b0 findings\\b"
 
 [guardrails]
 read_max_lines = 400
@@ -186,7 +214,7 @@ differ. The lead takes them from `hq.py profile` (the resolved `skills` of the r
    - any other name `<n>` → project-local skill `stack-<n>` at `.claude/skills/stack-<n>/SKILL.md`
      (drafted by `/agent-hq:new-stack <n> [repo-key]`)
 3. `other` → no stack skill (gates and commands live in `.agent-hq/learnings.md`)
-Legacy aliases (0.2, removed in 0.4.0; `hq.py doctor` warns): `nextjs-pnpm` → `nextjs`, `python-uv` → `python`.
+Legacy aliases (0.2, removed in 0.5.0; `hq.py doctor` warns): `nextjs-pnpm` → `nextjs`, `python-uv` → `python`.
 `hq.py profile --json` gives `repos[].stack_skills` (list) and `repos[].stack_skill` (top layer only, for 0.2 callers).
 
 A layer skill states the skills it builds on in a `Builds on:` line right under its `#` title and repeats none of
@@ -225,6 +253,9 @@ Teams: `build`, `office`. Columns match case-insensitively by prefix.
 Log lines are written as `- YYYY-MM-DD HH:MM <ID> [stage=<s> blockers=<n> min=<m>] text` — metrics parse the
 bracket tags, never free text.
 
+`gates.py`, `loop.py` and `pr_watch.py` have their own CLI; the contract is `docs/reference/loop-cli.md`. `loop.py export`
+is the interface of the loop-panel plugin: add keys, do not rename or drop any.
+
 ## 9. Hooks
 Hook scripts are Python 3 stdlib, read the hook JSON from stdin, and answer per the Claude Code hook protocol
 (exit 0 = allow; PreToolUse deny via JSON `{"hookSpecificOutput":{"hookEventName":"PreToolUse",
@@ -232,5 +263,13 @@ Hook scripts are Python 3 stdlib, read the hook JSON from stdin, and answer per 
 owner's permission prompt). Overrides by env var with prefix `AGENT_HQ_`
 (e.g. `AGENT_HQ_ALLOW_FULL_READ=1`). Each guard has a unit test file that feeds sample JSON.
 
+A hook that enforces a step of the process reads a record or state and never does the work itself (fast, no timeout).
+
 ## 10. Versioning
 All plugins start at `version: "0.1.0"`. Repo `CHANGELOG.md` lists changes per plugin.
+
+## 11. Documentation
+A change is done when its docs are in the same commit range: reference (every profile key, command and hook rule), a
+how-to for what a user can now do, `docs/how-to/update.md` for what existing users must do, README and CHANGELOG.
+`scripts/ci_check_docs.py` checks that every profile key is in `docs/reference/profile.md` and the template, that README
+names the core version, and that relative links resolve.

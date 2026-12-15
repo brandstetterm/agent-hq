@@ -5,7 +5,8 @@ Each guardrail hook rule: what it blocks, when it applies, the gist of its deny 
 
 ## How the guards work
 
-- Both guards are `PreToolUse` command hooks written in Python 3 standard library. They read the hook JSON on stdin
+- Both guards are `PreToolUse` command hooks written in Python 3 standard library (the core also has a
+  [Stop hook](#stop-hook-agent-hq-hooksloop_stoppy)). They read the hook JSON on stdin
   and either stay silent (allow) or print a deny decision (the core guard's rule (e) prints an ask decision: Claude
   Code then shows you a permission prompt). The deny reason starts with `agent-hq guard:` or
   `stack-typescript guard:` and tells the agent what to do instead.
@@ -33,9 +34,13 @@ Matcher: `Bash|Read`.
 | (c) read brake | `Read` of a text file longer than `[guardrails] read_max_lines` without `offset`/`limit`; `cat <file>` of such a file without a pipe or redirect | only with a profile, and only inside a subagent whose type is in `[guardrails] read_only_roles` (as `role` or `plugin:role`) | The file stays in context for every later turn; Grep first, then Read with offset/limit (or `sed -n`, `head`), or ask an `Explore` subagent | `AGENT_HQ_ALLOW_FULL_READ=1` |
 | (d) bot-round cap | `git push` (also `git -C <dir> push`, `cd <dir> && git push`) when `git config branch.<branch>.botRound` is above `[review] max_rounds` | always; the cap is 3 without a profile | The branch is past the bot-review round cap; stop fixing bot findings and report what is left to the owner | `AGENT_HQ_ALLOW_BOT_ROUND=1` |
 | (e) API writes ask | `gh api` calls that write: `-X`/`--method` `POST`, `PUT`, `PATCH`, `DELETE` in any position and form (`-X POST`, `-XPOST`, `--method=POST`, after the path too), or `-f`/`-F`/`--field`/`--raw-field`/`--input` (implicit POST) without an explicit `GET`/`HEAD`. A quoted method or endpoint counts as a write | always; endpoints that start with a path prefix in `[external_effects] api_allow` pass | Asks (does not deny): `gh api <METHOD> to <endpoint>` writes to another system and runs only with the owner's yes; add the path prefix to `api_allow` to allow it for good | `api_allow` |
+| (f) push gate | `git push` and `gh pr create` unless the gate record is green for the last commit; the first push of a branch also needs the handoff gates | only with a profile that has `[[gates]]` for the repo. Pushes of the repo's base branch, `--tags`, `--delete` and `--dry-run` pass | Why the record does not count, and the exact `gates.py run` command to run first | `AGENT_HQ_ALLOW_UNGATED_PUSH=1`; `[loop] enforce = "warn"` shows a notice instead, `"off"` disables it |
 
 Notes:
 
+- **Push gate:** the hook only reads the record, it never runs gates itself. It knows `cd <dir> &&`, `git -C <dir>` and
+  variables set in the same command; a push it cannot locate passes. Decisions are logged in
+  `.agent-hq/.state/push-gate.jsonl`. See [Add a gate](../how-to/add-a-gate.md).
 - **Read brake exemptions:** images, PDFs, SVGs and notebooks are never braked. The main session (the lead) is never
   braked; it has no agent type. Default roles: `researcher`, `reviewer`, `expert`, `pr-reviewer`,
   `governance-analyst`, `Explore`. Add your own read-only roles to the list (see [Add a role](../how-to/add-a-role.md)).
@@ -48,6 +53,13 @@ Notes:
   `gh api repos/o/r/issues -X POST` or `gh api … -f title=x` slip past them. Rule (e) closes that gap; GraphQL
   (`gh api graphql -f query=…`) counts as a write too, since a query and a mutation look the same. Mentions in
   quoted text or heredoc bodies (a commit message) never match.
+
+## Stop hook (`agent-hq`, `hooks/loop_stop.py`)
+
+Event: `Stop`. Holds a turn once when a topic this session moved last is in the middle of a step (not at the decision
+round, the draft PR or the end) and the final message names no stop line (`USER INPUT REQUIRED`, `REVIEW READY`,
+`WORKING`). The reason names the topics and their next steps. The second attempt to stop always passes. Sessions
+without topics in the loop never notice it. `[loop] enforce = "warn"` shows you a notice instead, `"off"` disables it.
 
 ## Stack guard (`stack-typescript`, `hooks/guard_typescript.py`)
 

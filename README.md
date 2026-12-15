@@ -21,7 +21,7 @@ features it is where things go wrong:
 | | One Claude Code session | agent-hq |
 |---|---|---|
 | **Who checks the code** | The agent that wrote it | An independent, read-only reviewer with a fixed definition of a blocker |
-| **"Tests pass"** | The agent says so | The lead runs lint, types and the tests of the change itself; the full suite runs in CI on the draft PR |
+| **"Tests pass"** | The agent says so | A script runs your gates and a hook refuses the push while they are not green; the full suite runs in CI on the draft PR |
 | **Tests** | Written after the code, if at all | Written first, by a different agent, from the acceptance criteria |
 | **Decisions** | Made on the fly, buried in the chat | Asked as question cards with a recommendation, logged, never silently reverted |
 | **Your job** | Steer every step, correct the same mistakes again | Answer decisions and review a draft PR — two planned stops per task |
@@ -68,6 +68,9 @@ claude plugin install stack-react@agent-hq --scope project          # + React UI
 claude plugin install stack-nextjs@agent-hq --scope project         # + Next.js
 claude plugin install stack-python@agent-hq --scope project         # Python (pip, Poetry or uv)
 
+# optional: a live view of the loop beside the chat
+claude plugin install loop-panel@agent-hq --scope project
+
 # optional, later: the knowledge base and the feature atlas (see "Your project's memory")
 claude plugin install kb-vault@agent-hq --scope project
 claude plugin install feature-atlas@agent-hq --scope project
@@ -82,7 +85,7 @@ Stack packs are layers and install together: `stack-nextjs` needs `stack-react` 
 ```
 
 `init` detects your repos (or the subprojects of a monorepo) and their stacks, asks a few questions (your name, chat language, where notes live) and writes
-the files below. It never overwrites anything and is safe to re-run.
+the files below, including gates for the tools it finds. It never overwrites anything and is safe to re-run.
 
 ```text
 # 4 · check
@@ -103,6 +106,21 @@ research and decisions for small, clear jobs; gates and review always run. Every
 [Building blocks](docs/reference/building-blocks.md).
 
 ![The build loop: twelve steps by lead, subagents and you](docs/img/build-loop.png)
+
+### Gates that hold
+
+The order of steps and the checks are code, not just instructions ([How the loop works](docs/explanation/the-loop.md)):
+
+- **Your own gates.** Types, lint, tests or a threshold of your own, e.g. `/agent-hq:add-gate mutation score of changed
+  code at least 90 %`. They run on every change; a branch is pushed only when they are green for its last commit. New
+  thresholds start in report mode, until you trust them ([Add your own gate](docs/how-to/add-a-gate.md)).
+- **Every fix goes the same way.** Red gate, reviewer, CI, bot or you: back to Implement, then gates and review again.
+- **The PR is watched** in the background without using tokens; red CI, conflicts and comments wake the lead
+  ([Watch pull requests](docs/how-to/watch-pull-requests.md)).
+- **You can look in.** `/loop-panel` (optional plugin) shows where a topic stands
+  ([Use the loop panel](docs/how-to/use-the-loop-panel.md)):
+
+![The loop panel: current step highlighted, gate results and PR state on their steps](docs/img/loop-panel.png)
 
 <details>
 <summary><b>Example session</b> (illustrative, shortened)</summary>
@@ -191,7 +209,9 @@ It is plain Markdown in your repo — no database, no service. Search it with `g
 my-project/
 ├── .agent-hq/
 │   ├── profile.toml        ✎ you   repos, base branches, stacks, gates, ID prefixes, what counts as "external"
-│   └── learnings.md        ✎ retro project-only rules, added when you approve them
+│   ├── learnings.md        ✎ retro project-only rules, added when you approve them
+│   ├── loop.toml           ✎ you   optional: your changes to the loop
+│   └── .state/             ⚙       where topics stand, gate results; local, ignored by git
 ├── .claude/settings.json   ⚙ init  "ask first" prompts for comments, issues, reviews (merged, never replaced)
 ├── CLAUDE.md               ⚙ init  a short agent-hq block for every session
 └── notes/work/             ⚑ team  the team's working state — plain Markdown, commit it
@@ -244,7 +264,7 @@ Each role has a model alias in its agent file; override any role in `[models]` o
 <details><summary><b>What leaves my machine?</b></summary>
 
 Your code goes to GitHub the usual way: the team pushes its own draft-PR branch. Anything published in your name —
-comments, reviews, issues, API writes — asks first; merging and marking a PR ready are blocked. Notes stay in your
+comments, reviews, issues, API writes — asks first; merging and marking a PR ready are blocked. The PR watcher only reads, through your `gh` login. Notes stay in your
 repo. The models see what Claude Code sees.
 </details>
 
@@ -285,6 +305,8 @@ agent-hq block in `CLAUDE.md` and the ask-first rules `init` added to `.claude/s
 | You want to … | Extension point | Guide |
 |---------------|-----------------|-------|
 | Use another tech stack (Go, Java, Flutter …) or a framework layer on TypeScript | A **stack skill** — project-local or as a pack, alone or on a built-in base | [Add a stack](docs/how-to/add-a-stack.md) |
+| Add a check every change must pass | A `[[gates]]` entry, `/agent-hq:add-gate` | [Add your own gate](docs/how-to/add-a-gate.md) |
+| Change the steps of the loop | `.agent-hq/loop.toml` | [Customize the loop](docs/how-to/customize-the-loop.md) |
 | Add rules only this project needs | `.agent-hq/learnings.md` or the profile | [Customize for a project](docs/how-to/customize-for-a-project.md) |
 | Add a specialist role | An agent file in your project's `.claude/agents/` | [Add a role](docs/how-to/add-a-role.md) |
 | Change the process for everyone | A proposal from `/agent-hq:retro`, then a PR here | [Contributing](CONTRIBUTING.md) |
@@ -302,6 +324,7 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 | "No profile found" | Run `/agent-hq:init` in the project root (the folder you start Claude in) |
 | A brief names a stack skill that isn't installed | `claude plugin install stack-<name>@agent-hq --scope project`, or `/agent-hq:new-stack <name>` |
 | A guard blocks a command you really want | The deny message names the override, e.g. `AGENT_HQ_ALLOW_FULL_SUITE=1` |
+| A push is refused: "push gate" | The gates are not green for the last commit; the message names the command. Softer: `[loop] enforce = "warn"` |
 | The lead lost the thread after a long session | `/agent-hq:build-lead continue` — it restarts from `resume.md` |
 
 ## Documentation
@@ -309,13 +332,13 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 | | |
 |---|---|
 | **Tutorial** | [Your first feature with agent-hq](docs/tutorial/first-feature.md) |
-| **How-to** | [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Build a feature atlas](docs/how-to/build-a-feature-atlas.md) · [Update](docs/how-to/update.md) |
-| **Reference** | [Building blocks](docs/reference/building-blocks.md) · [Profile](docs/reference/profile.md) · [hq.py](docs/reference/hq-cli.md) · [Hooks](docs/reference/hooks.md) · [Roles](docs/reference/roles.md) |
-| **Explanation** | [Why agent-hq works this way](docs/explanation/why-agent-hq.md) · [Where learnings go](docs/explanation/learnings.md) |
+| **How-to** | [Add your own gate](docs/how-to/add-a-gate.md) · [Watch pull requests](docs/how-to/watch-pull-requests.md) · [Customize the loop](docs/how-to/customize-the-loop.md) · [Use the loop panel](docs/how-to/use-the-loop-panel.md) · [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Build a feature atlas](docs/how-to/build-a-feature-atlas.md) · [Update](docs/how-to/update.md) |
+| **Reference** | [Building blocks](docs/reference/building-blocks.md) · [Profile](docs/reference/profile.md) · [hq.py](docs/reference/hq-cli.md) · [gates.py, loop.py, pr_watch.py](docs/reference/loop-cli.md) · [Hooks](docs/reference/hooks.md) · [Roles](docs/reference/roles.md) |
+| **Explanation** | [Why agent-hq works this way](docs/explanation/why-agent-hq.md) · [How the loop works](docs/explanation/the-loop.md) · [Where learnings go](docs/explanation/learnings.md) |
 
 ## Status
 
-`0.3.1` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
+`0.4.0` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
 [issues](https://github.com/brandstetterm/agent-hq/issues). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License

@@ -116,7 +116,7 @@ So for a project skill, `stack = "go"` is enough. Set `stack_skill` only when th
 plugin. `hq.py profile` prints the result per repo (`· skills stack-typescript:typescript, stack-react:react`), and
 the lead copies all of them into each brief. Roles load them in that order; a higher layer wins where it differs.
 
-The 0.2 names `nextjs-pnpm` (→ `nextjs`) and `python-uv` (→ `python`) still resolve until 0.4.0; `hq.py doctor` warns.
+The 0.2 names `nextjs-pnpm` (→ `nextjs`) and `python-uv` (→ `python`) still resolve until 0.5.0; `hq.py doctor` warns.
 
 ## Build on a built-in base
 
@@ -151,12 +151,16 @@ Possible results for the stack line:
 | `✗ … .claude/skills/stack-go/SKILL.md missing — run /agent-hq:new-stack go api` | `stack = "go"` but no project skill | Path A or B |
 | `! … plugin stack-go not installed — claude plugin install …` | `stack_skill` names a plugin skill that is not installed for this project | Install the plugin with `--scope project` |
 | `! no stack skill (stack other) — gates must be in .agent-hq/learnings.md` | `stack = "other"` | Add a stack skill, or keep the gates in learnings |
-| `! … legacy alias 'nextjs-pnpm' (removed in 0.4.0) — set stack = "nextjs" …` | A 0.2 stack name | Change the line in the profile |
+| `! … legacy alias 'nextjs-pnpm' (removed in 0.5.0) — set stack = "nextjs" …` | A 0.2 stack name | Change the line in the profile |
 
 A repo with several skills gets one line per skill.
 
 Then try it on a small task: `/agent-hq:build-lead fast: <a small fix in that repo>`. Watch the first gate run: the
 lead runs exactly the commands of section Gates.
+
+Then make them binding: `/agent-hq:add-gate` turns them into `[[gates]]` entries of the profile, which are run by a script
+and checked before every push ([Add your own gate](add-a-gate.md)). The section Gates stays the place for after-merge
+gates and forbidden commands.
 
 ## Promote it to a marketplace pack
 

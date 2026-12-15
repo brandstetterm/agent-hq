@@ -281,6 +281,8 @@ repo api       /home/alex/shop/api · example-org/api · base main · stack go �
 worktrees:      /home/alex/shop/.worktrees
 protected ports: 3000, 8080
 ui check:       on (design source none)
+gates:          types [web], mutation [web] (handoff) (report), vet [api] · enforce block
+review bots:    Acme Review
 review:         max 3 rounds; contract pairs: web:types/api.ts <-> api:internal/http/schema.go
 read brake:     400 lines for researcher, reviewer, expert, pr-reviewer, governance-analyst, Explore
 limits:         4 parallel agents, restart at 60% context
@@ -311,7 +313,9 @@ line is `✗`. `/agent-hq:init --check` runs exactly this and reports the result
 | Work root git (`[work] git = true`) | the work root is not inside a git work tree, or the repo it is in ignores it (`git check-ignore`; hint: `git init -b main` in the work root for an own notes repo, or un-ignore it to track the notes in the product repo) | — |
 | Repos | none in the profile | — |
 | Per repo: path | path missing or not inside any git work tree; `base` exists neither locally nor as `origin/<base>` in the checkout the path belongs to | — |
-| Per repo: stack skills (one line each) | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md"); a legacy alias `nextjs-pnpm` / `python-uv` (names the replacement, removed in 0.4.0) |
+| Per repo: stack skills (one line each) | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md"); a legacy alias `nextjs-pnpm` / `python-uv` (names the replacement, removed in 0.5.0) |
+| Per repo: gates | — | no `[[gates]]` for the repo (pushes are not checked) |
+| Gates and loop | `.agent-hq/loop.toml` invalid (names the mistake) | commands left in `[review] extra_gates`; `[loop] enforce = "off"` although gates exist |
 | `gh` | — | not on PATH, or `gh auth status` fails |
 | `git` | not on PATH | `user.name` / `user.email` not set |
 | Worktree dir | — | inside the project's git repo but not ignored (hint: `.git/info/exclude`, local, or `.gitignore`, shared) |

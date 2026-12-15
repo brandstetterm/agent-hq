@@ -38,16 +38,34 @@ generic process, this file wins for this project. Write each rule as the rule it
 ```markdown
 ## Build
 - In `web`, every new API call goes through `lib/api/client.ts`; never call `fetch` directly.
-- Handoff gates for `web` also run `pnpm exec vitest run tests/unit/env/`.
+- In `api`, money amounts are integers in cents; never use floats.
 - Before a PR that changes database models, run `uv run alembic check` in `api`.
 
 ## Office
 - PR review comments are in the PR thread's language.
 ```
 
-Typical content: extra gates for one repo, paths of guard suites, conventions the repo rules do not state, owner
+A check a command can answer does not belong here but into `[[gates]]`, where it is enforced
+([Add a gate](add-a-gate.md)).
+
+Typical content: conventions the repo rules do not state, owner
 preferences you keep repeating. For a repo with `stack = "other"`, the gates and worktree commands of that repo go here.
 `/agent-hq:retro` proposes new bullets from your repeated corrections; see [Where learnings go](../explanation/learnings.md).
+
+## Gates: what every change must pass
+
+```toml
+[[gates]]
+name = "lint"
+repo = "api"
+files = ["**/*.py"]
+run = "uv run ruff check {changed}"
+```
+
+`init` writes gates for the tools it finds; `/agent-hq:add-gate` adds your own. A branch is pushed only when they are
+green for its last commit. Guide: [Add your own gate](add-a-gate.md). The order of steps around them:
+[Customize the loop](customize-the-loop.md). Bots that review your PRs:
+[Watch pull requests](watch-pull-requests.md#review-bots).
 
 ## Decide what needs your yes (`[external_effects]`)
 
@@ -195,7 +213,6 @@ work package with another model and proposes an entry here.
 [review]
 max_rounds = 2                       # review fix rounds and bot rounds before the rest goes to you
 pre_pr_round = true                  # run the stack skill's "Pre-PR review round" before the first push
-extra_gates = ["uv run poe complexity"]
 contract_pairs = ["web:types/api.ts <-> api:app/schemas.py"]
 
 [limits]

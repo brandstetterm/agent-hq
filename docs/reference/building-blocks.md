@@ -9,7 +9,11 @@ Every part of agent-hq, where it lives and what it does at runtime. Back to the 
 | **Roles** (11 subagents) | `plugins/agent-hq/agents/` | Spawned by the lead as `agent-hq:<role>`, one work package each — see [Roles](roles.md) |
 | **Templates** | `plugins/agent-hq/templates/` | Research, design, work package, ledger — copied into each topic |
 | **`hq.py`** | `plugins/agent-hq/scripts/` | Boards, timelog, Desk, metrics, ID check, scoped commits, doctor — so the lead never hand-edits big files ([CLI](hq-cli.md)) |
-| **Guardrail hooks** | `plugins/agent-hq/hooks/` | Block `--no-verify`, merge/ready, broad process kills, extra bot rounds, full-file reads by read-only roles ([Hooks](hooks.md)) |
+| **Gates** | `[[gates]]` in your profile, run by `plugins/agent-hq/scripts/gates.py` | Your checks, run on every change and recorded per commit; a push needs a green record ([Add a gate](../how-to/add-a-gate.md)) |
+| **Loop** | `plugins/agent-hq/process/loop.toml`, `scripts/loop.py` | The build loop as a graph: allowed steps, the lead's instruction at each ([How the loop works](../explanation/the-loop.md)) |
+| **PR watcher** | `plugins/agent-hq/scripts/pr_watch.py` | Waits in the background and wakes the lead on CI results, conflicts and comments ([Watch pull requests](../how-to/watch-pull-requests.md)) |
+| **loop-panel** (optional) | `plugins/loop-panel/` | Live, read-only view of the loop beside the chat ([Use the loop panel](../how-to/use-the-loop-panel.md)) |
+| **Guardrail hooks** | `plugins/agent-hq/hooks/` | Block `--no-verify`, merge/ready, broad process kills, pushes without green gates, extra bot rounds, full-file reads by read-only roles ([Hooks](hooks.md)) |
 | **Stack skill** | `plugins/stack-*/` or your project's `.claude/skills/` | How to code, test, gate and run one toolchain; named in every brief ([Add a stack](../how-to/add-a-stack.md)) |
 | **Profile** | `.agent-hq/profile.toml` in your project | Everything project-specific; the plugins themselves contain no project facts ([Profile](profile.md)) |
 | **Learnings** | `.agent-hq/learnings.md` in your project | Project-only rules that `/agent-hq:retro` adds after your approval ([Learnings](../explanation/learnings.md)) |

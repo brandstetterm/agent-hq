@@ -101,7 +101,7 @@ layer for 0.2 callers):
    - any other name `<n>` → the project-local skill `stack-<n>` in `.claude/skills/stack-<n>/SKILL.md`.
 3. `other` → no stack skill. Gates and worktree commands for that repo must be in `.agent-hq/learnings.md`.
 
-**Legacy aliases** (0.2 names, kept until 0.4.0; `hq.py doctor` warns with `!`): `nextjs-pnpm` → `nextjs`
+**Legacy aliases** (0.2 names, kept until 0.5.0; `hq.py doctor` warns with `!`): `nextjs-pnpm` → `nextjs`
 (typescript, react, nextjs), `python-uv` → `python`. Change the profile line when convenient.
 
 See [Add a stack](../how-to/add-a-stack.md).
@@ -140,8 +140,47 @@ NEXT_PUBLIC_API_URL = "http://localhost:8010"
 |-----|------|---------|---------|---------|
 | `max_rounds` | integer | `3` | `2` | lead (review fix rounds), pr-shepherd (bot rounds), core guard hook (bot-round cap on `git push`) |
 | `pre_pr_round` | bool | `false` | `true` | build lead: run the stack skill's section "Pre-PR review round" before the first push |
-| `extra_gates` | list of strings | `[]` | `["uv run poe complexity"]` | build lead: extra commands run together with the gates |
+| `extra_gates` | list of strings | `[]` | `["uv run poe complexity"]` | build lead: extra commands it runs by hand with the gates. Older than `[[gates]]` and never enforced; `doctor` warns. Use [`[[gates]]`](#gates-one-block-per-check) instead |
 | `contract_pairs` | list of strings | `[]` | `["web:types/api.ts <-> api:app/schemas.py"]` | reviewer and researcher briefs: contract drift between these files is a blocker |
+
+## `[[gates]]` (one block per check)
+
+Checks every change must pass. `gates.py run` runs them, the guard hook refuses a push without a green record. Without any
+block for a repo nothing is enforced there. Guide: [Add your own gate](../how-to/add-a-gate.md).
+
+| Key | Type | Default | Example | Meaning |
+|-----|------|---------|---------|---------|
+| `name` | string, **required** | — | `"mutation"` | Lowercase kebab-case. Unique per repo |
+| `run` | string, **required** | — | `"pnpm exec eslint {changed}"` | Command, run by bash in the repo's folder of the worktree; exit code 0 = passed. Placeholders: `{changed}`, `{base}`, `{wt}`, `{project}`. A line `::gate <text>` in its output is the short result |
+| `repo` | string | `""` (every repo) | `"web"` | Only for this `[[repos]]` key |
+| `files` | list of patterns | `[]` (all files) | `["src/**/*.ts", "!**/*.test.ts"]` | Run only when a changed file matches; these files fill `{changed}`. Relative to the repo's folder; `**/` any folders, `{a,b}` either, a leading `!` excludes |
+| `when` | `"wp"` or `"handoff"` | `"wp"` | `"handoff"` | `wp`: in every run. `handoff`: only before the first push of a branch |
+| `mode` | `"block"` or `"report"` | `"block"` | `"report"` | `report`: shown, never stops anything |
+| `on_fail` | string | `""` (implementer) | `"test-writer"` | Role that gets the output when the gate is red |
+| `timeout` | integer > 0 | `900` | `300` | Seconds; then the gate is stopped and red |
+
+Unknown keys are errors, so a typo cannot switch a gate off unnoticed.
+
+## `[loop]`
+
+| Key | Type | Default | Example | Read by |
+|-----|------|---------|---------|---------|
+| `enforce` | `"block"`, `"warn"` or `"off"` | `"block"` | `"warn"` | guard hook (push gate), Stop hook, `loop.py` (leaving a gate step). See [Customize the loop](../how-to/customize-the-loop.md#make-it-softer-or-turn-it-off) |
+
+The steps themselves are in an optional file of their own, `.agent-hq/loop.toml`.
+
+## `[[review_bots]]`
+
+Review bots on your PRs, read by `pr_watch.py`. Leave it out without one. Guide:
+[Watch pull requests](../how-to/watch-pull-requests.md#review-bots).
+
+| Key | Type | Default | Example | Meaning |
+|-----|------|---------|---------|---------|
+| `name` | string, **required** | — | `"Acme Review"` | Name in the lead's messages (with `login`) |
+| `login` | string | `""` (any account) | `"acme-review"` | GitHub account, with or without `[bot]` |
+| `ignore` | string | `""` | `"\\b0 findings\\b"` | Regular expression; matching comments wake nobody |
+
+Each block needs `login` or `ignore`.
 
 ## `[guardrails]`
 
@@ -244,6 +283,17 @@ design_source = "none"
 [review]
 max_rounds = 3
 contract_pairs = ["web:types/api.ts <-> api:internal/http/schema.go"]
+
+[[gates]]
+name = "types"
+repo = "web"
+run = "pnpm exec tsc --noEmit"
+
+[[gates]]
+name = "vet"
+repo = "api"
+files = ["**/*.go"]
+run = "go vet ./..."
 
 [external_effects]
 standing_approvals = ["push own draft PR branch", "fix pushes to own draft PRs", "CI rerun", "archive after merge"]
