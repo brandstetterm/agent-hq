@@ -31,6 +31,10 @@ backtick; quoted text and heredoc bodies never count, so a commit message may me
       -f/-F/--field/--raw-field/--input without an explicit GET/HEAD) returns a PreToolUse "ask" decision naming
       the endpoint, unless the endpoint starts with a path prefix from profile [external_effects] api_allow.
       A method or endpoint in quotes cannot be checked and counts as a write.
+  (f) push gate, only with a profile that has [[gates]] for the repo: deny `git push` and `gh pr create` unless the
+      gate record of `gates.py run` is green for HEAD; the first push of a branch also needs the handoff gates.
+      Pushes of a base branch, of tags only, deletions and dry runs pass. Profile [loop] enforce = "warn" lets the
+      push through with a notice, "off" disables the rule. Override: AGENT_HQ_ALLOW_UNGATED_PUSH=1.
   Without a profile only (a), (b), (d) with the default cap and (e) with an empty allow-list apply.
 
 The guard fails open: malformed input or an internal error never blocks a tool call.
@@ -49,6 +53,7 @@ from typing import Any, Optional
 
 READ_OVERRIDE = "AGENT_HQ_ALLOW_FULL_READ"
 BOT_OVERRIDE = "AGENT_HQ_ALLOW_BOT_ROUND"
+PUSH_OVERRIDE = "AGENT_HQ_ALLOW_UNGATED_PUSH"
 DEFAULT_MAX_ROUNDS = 3
 SCAN_CAP_BYTES = 2 * 1024 * 1024
 CHUNK = 64 * 1024
@@ -279,6 +284,82 @@ def bot_round_reason(command: str, cwd: Path, max_rounds: int) -> Optional[str]:
     return None
 
 
+# ---------------------------------------------------------------- (f): push gate
+
+def push_targets(command: str, cwd: Path) -> list:
+    """[(kind, folder)] of every `git push` (kind push) and `gh pr create` (kind pr) in the command. Unlike
+    `push_dirs` it keeps quoted folders and resolves variables set in the same command. A push that moves no
+    branch (--delete, --dry-run, --tags) does not count."""
+    text = strip_heredocs(command)
+    known = {m[1]: m[2].strip("\"'") for m in re.finditer(r"(?:^|[;&\n]\s*)([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&]+)", text)}
+    quoted: list = []
+
+    def keep(m) -> str:
+        quoted.append(m.group(0)[1:-1])
+        return f"\x01{len(quoted) - 1}\x01"
+
+    def value(word: str) -> str:
+        word = re.sub("\x01(\\d+)\x01", lambda m: quoted[int(m[1])], word)
+        word = re.sub(r"\$(?:\{(\w+)\}|(\w+))", lambda m: known.get(m[1] or m[2], m[0]), word)
+        return os.path.expanduser(os.path.expandvars(word))
+
+    out, here = [], cwd
+    for words in command_segments(re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", keep, text)):
+        if words[0] == "cd" and len(words) > 1:
+            here = here / value(words[1])
+            continue
+        sub, cdir = git_subcommand(words)
+        if sub == "push" and not {"-d", "--delete", "-n", "--dry-run", "--tags"} & set(words):
+            out.append(("push", here / value(cdir) if cdir else here))
+        elif words[:3] == ["gh", "pr", "create"]:
+            out.append(("pr", here))
+    return out
+
+
+def load_gates():
+    """scripts/gates.py as a module (it brings its own profile module)."""
+    folder = str(Path(__file__).resolve().parent.parent / "scripts")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import gates
+    return gates
+
+
+def push_gate(command: str, cwd: Path, agent: Optional[str] = None) -> Optional[dict]:
+    if not re.search(r"\bpush\b|\bcreate\b", command):
+        return None
+    targets = [(kind, d) for kind, d in push_targets(command, cwd) if d.is_dir()]
+    if not targets:
+        return None
+    gates = load_gates()
+    notices = []
+    for kind, folder in targets:
+        branch = _git(folder, "symbolic-ref", "--short", "-q", "HEAD")
+        if not branch:
+            continue
+        wt = gates.toplevel(folder)
+        prof = gates.profile_for(wt)
+        if prof is None or prof.enforce == "off" or not gates.jobs_for(prof, wt, None, True):
+            continue
+        repo = prof.checkout_repos(wt)[0][0]
+        if branch == repo["base"]:
+            continue
+        remote = repo.get("remote") or "origin"
+        is_first = kind == "push" and not _git(folder, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}")
+        ok, why = gates.verdict(wt, is_first, prof)
+        is_override = os.environ.get(PUSH_OVERRIDE) == "1" or f"{PUSH_OVERRIDE}=1" in command
+        decision = "allow" if ok else "override" if is_override else "warn" if prof.enforce == "warn" else "deny"
+        gates.append_log(prof, "push-gate.jsonl", {"kind": kind, "wt": str(wt), "branch": branch, "agent": agent or "main",
+                                                   "decision": decision, "why": why})
+        run = f"python3 {gates.__file__} run --wt {shlex.quote(str(wt))}{' --handoff' if is_first else ''}"
+        if decision == "deny":
+            return deny(f"push gate: {why}. Run the gates for HEAD first: `{run}` (red: give the output to the role it "
+                        f"names, commit the fix, run them again). Only with the owner's explicit okay: {PUSH_OVERRIDE}=1.")
+        if decision == "warn":
+            notices.append(f"agent-hq guard: pushed without green gates ({why}). Run `{run}`.")
+    return {"systemMessage": "\n".join(notices)} if notices else None
+
+
 # ---------------------------------------------------------------- (c): read brake
 
 def load_profile(cwd: str):
@@ -425,12 +506,19 @@ def evaluate(data: dict, profile: Any = _UNSET) -> Optional[dict]:
         reason = read_brake(data, profile)
         if reason:
             return deny(reason)
+    gate = None
+    try:
+        gate = push_gate(command, cwd, data.get("agent_type")) if command else None
+    except Exception as e:  # fail open, but say so
+        print(f"agent-hq guard: push gate skipped ({e})", file=sys.stderr)
+    if gate and "hookSpecificOutput" in gate:
+        return gate
     if api:
         allow = list(profile.data["external_effects"].get("api_allow") or []) if profile is not None else []
         reason = api_ask_reason(command, allow)
         if reason:
             return ask(reason)
-    return None
+    return gate
 
 
 def main() -> int:

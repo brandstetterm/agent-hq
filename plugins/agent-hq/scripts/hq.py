@@ -54,7 +54,7 @@ Commands
           repos[].stack_skill is the top layer only (kept for 0.2 callers).
   doctor
           Checks the setup, one line each (✓ ok, ! warning, ✗ error): profile, work root, per repo (path, git,
-          base branch, each stack skill, legacy stack aliases), gh CLI + auth, git user, worktree dir ignored.
+          base branch, each stack skill, legacy stack aliases, gates), own loop graph, gh CLI + auth, git user, worktree dir ignored.
           Exit 1 if any ✗.
           A repo path may be a subproject folder inside a git checkout (✓ "subproject of <top>", base branch
           checked there); only a path outside any git work tree is ✗.
@@ -869,6 +869,11 @@ def cmd_profile(ctx: Ctx, a) -> None:
         f"worktrees:      {prof.resolve_path(d['worktree']['dir'])}",
         f"protected ports: {', '.join(map(str, d['devserver']['protected_ports'])) or '—'}",
         f"ui check:       {'on' if d['ui_check']['enabled'] else 'off'} (design source {d['ui_check']['design_source']})",
+        "gates:          " + (", ".join(
+            g["name"] + (f" [{g['repo']}]" if g["repo"] else "") + (" (handoff)" if g["when"] == "handoff" else "")
+            + (" (report)" if g["mode"] == "report" else "") for g in d["gates"])
+            or "— (stack skills' section Gates, run by hand)") + f" · enforce {prof.enforce}",
+        f"review bots:    {', '.join(b['name'] for b in d['review_bots']) or '—'}",
         f"review:         max {d['review']['max_rounds']} rounds; contract pairs: "
         + ("; ".join(d['review']['contract_pairs']) or "—"),
         f"read brake:     {prof.read_max_lines} lines for {', '.join(prof.read_only_roles)}",
@@ -1089,6 +1094,31 @@ def doctor_work_git(doc: Doctor, prof, root: Path) -> None:
         doc.add(OK, f"work root {root} is tracked in the git repository {top}")
 
 
+def doctor_gates(doc: Doctor, prof) -> None:
+    """[[gates]], the old extra_gates and the project's own loop graph."""
+    gates = prof.data["gates"]
+    if prof.data["review"]["extra_gates"]:
+        doc.add(WARN, "[review] extra_gates is run by hand only and never enforced — move each command to a [[gates]] "
+                      "entry (/agent-hq:add-gate)")
+    for r in prof.repos:
+        names = [g["name"] for g in gates if g["repo"] in ("", r["key"])]
+        if names:
+            doc.add(OK, f"repo {r['key']}: gates {', '.join(names)} (enforce {prof.enforce})")
+        else:
+            doc.add(WARN, f"repo {r['key']}: no [[gates]], pushes are not checked — /agent-hq:add-gate proposes some")
+    if prof.enforce == "off" and gates:
+        doc.add(WARN, '[loop] enforce = "off": red gates do not stop a push')
+    own = prof.project_root / P.PROFILE_DIR / "loop.toml"
+    if own.is_file():
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import loop
+        try:
+            loop.load_graph(prof)
+            doc.add(OK, f"loop graph {own}")
+        except loop.LoopError as e:
+            doc.add(FAIL, f"loop graph {e}")
+
+
 def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
     doc = Doctor()
     try:
@@ -1122,6 +1152,7 @@ def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
     try:
         for repo in prof.repos:
             doctor_repo(doc, prof, repo)
+        doctor_gates(doc, prof)
         doctor_work_git(doc, prof, root)
         doctor_tools(doc, prof.project_root)
         doctor_worktree_ignored(doc, prof)

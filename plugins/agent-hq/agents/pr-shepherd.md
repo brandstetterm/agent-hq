@@ -14,10 +14,12 @@ section **Gates** (after-merge gates, forbidden commands). You are the only role
 1. **Check the base:** the branch base is the one in the brief (the repo's `base` from the profile, or the PR branch the
    owner named). If `git merge-base` differs or the branch contains foreign commits → report `blocked`; do not rebuild it.
 2. Check `git log origin/<base>..HEAD`: commit messages carry no topic or work-package IDs (member contract).
-3. Push (`git push -u origin <branch>`), then open a **draft** PR with `gh pr create --draft --base <base>`, using the
+3. Check the gates: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/gates.py check --wt <worktree> --handoff` must say green (or
+   that no gate applies). Not green → report `blocked` with its output; a hook would refuse the push anyway.
+4. Push (`git push -u origin <branch>`), then open a **draft** PR with `gh pr create --draft --base <base>`, using the
    repo's PR template if it has one (`.github/pull_request_template.md` or similar), in the profile's `pr_language`, concise.
    Add a **"Review focus"** section = the risk card from the brief (3–5 lines `path — why look`, prod and test lines apart).
-4. Report the PR link to the lead immediately, then **end**. No `sleep`, no `gh pr checks --watch`, no waiting for CI.
+5. Report the PR link to the lead immediately, then **end**. No `sleep`, no `gh pr checks --watch`, no waiting for CI.
 
 ## Later spawns: exactly one event round
 The lead starts you again for one event (CI red, merge conflict, bot or human review comment). In that round:
@@ -27,7 +29,8 @@ The lead starts you again for one event (CI red, merge conflict, bot or human re
      substantive blockers you report to the lead instead.
    - Non-blocker (low, style, docs) → draft a short answer or a follow-up, **no fix push**. Repeated threads get a
      pointer to the earlier answer.
-3. All fixes of a round go out in **one** push. Before the fix push of round n: `git config branch.<branch>.botRound <n>`.
+3. All fixes of a round go out in **one** push. Commit, then run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/gates.py run --wt
+   <worktree>`: only a green last commit can be pushed. Red → fix or report, never override. Before the fix push of round n: `git config branch.<branch>.botRound <n>`.
    After the profile's `review.max_rounds` (default 3) hand the rest to the lead; if a guard blocks the push, do not
    work around it.
 4. Fix pushes to your own draft PR need no extra approval. Thread replies, resolves and any PR or issue comment are

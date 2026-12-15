@@ -60,7 +60,7 @@ BUILTIN_STACK_SKILLS = {
 STACK_IMPLIES = {"react": ("typescript",), "nextjs": ("react",)}
 # legacy stack names (0.2): kept for one minor version, `hq.py doctor` warns; name -> replacement stack
 LEGACY_STACK_ALIASES = {"nextjs-pnpm": "nextjs", "python-uv": "python"}
-LEGACY_REMOVED_IN = "0.4.0"
+LEGACY_REMOVED_IN = "0.5.0"
 STACK_NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SKILL_NAME_RE = re.compile(r"[A-Za-z0-9][\w.-]*(?::[A-Za-z0-9][\w.-]*)?")
 
@@ -87,7 +87,15 @@ DEFAULTS: dict[str, Any] = {
     },
     "models": {},
     "kb": {"root": "", "atlas_dir": ""},
+    "gates": [],
+    "loop": {"enforce": "block"},
+    "review_bots": [],
 }
+GATE_DEFAULTS: dict[str, Any] = {"name": "", "run": "", "repo": "", "files": [], "when": "wp", "mode": "block",
+                                 "on_fail": "", "timeout": 900}
+GATE_CHOICES = {"when": ("wp", "handoff"), "mode": ("block", "report")}
+BOT_DEFAULTS: dict[str, Any] = {"name": "", "login": "", "ignore": ""}
+ENFORCE = ("off", "warn", "block")
 REPO_DEFAULTS: dict[str, Any] = {"github": "", "base": "main", "stack": "other", "stack_skill": "",
                                   "rules": [], "docs": []}
 REQUIRED = (("project", "name"), ("project", "owner"), ("work", "root"))
@@ -148,6 +156,8 @@ class Profile:
         data = _merge(copy.deepcopy(DEFAULTS), raw)
         _validate(data)
         data["repos"] = [_merge(copy.deepcopy(REPO_DEFAULTS), r) for r in data["repos"]]
+        data["gates"] = [_merge(copy.deepcopy(GATE_DEFAULTS), g) for g in data["gates"]]
+        data["review_bots"] = [_merge(copy.deepcopy(BOT_DEFAULTS), b) for b in data["review_bots"]]
         return cls(data, path, project_root.resolve())
 
     @classmethod
@@ -170,6 +180,21 @@ class Profile:
     def discover(cls, explicit: Optional[str] = None, start: Optional[str] = None) -> Optional["Profile"]:
         p = find_profile(explicit, start)
         return cls.load(p) if p else None
+
+    @classmethod
+    def for_checkout(cls, path: Path, explicit: Optional[str] = None) -> Optional["Profile"]:
+        """The profile that governs the checkout `path` lies in. A linked worktree may carry its own copy of a
+        tracked `.agent-hq/`; for a worktree the team created (below `worktree.dir`), or one without a profile above
+        it, the profile next to the main checkout counts. So all worktrees share one state and one set of gates."""
+        own = cls.discover(explicit, str(path))
+        main = main_checkout(Path(path))
+        if explicit or os.environ.get(ENV_PROFILE) or main is None:
+            return own
+        shared = cls.discover(None, str(main))
+        if shared is None:
+            return own
+        trees = shared.resolve_path(shared.data["worktree"]["dir"])
+        return shared if own is None or trees in Path(path).resolve().parents else own
 
     @classmethod
     def defaults(cls, work_root: Path) -> "Profile":
@@ -206,6 +231,38 @@ class Profile:
     @property
     def repos(self) -> list[dict[str, Any]]:
         return self.data["repos"]
+
+    @property
+    def enforce(self) -> str:
+        """How hard the loop holds: `block`, `warn` or `off` (push gate, stop hook, gate steps)."""
+        return self.data["loop"]["enforce"]
+
+    @property
+    def state_dir(self) -> Path:
+        """Runtime state of gates.py, loop.py and pr_watch.py: local to the machine, never committed."""
+        return self.project_root / PROFILE_DIR / ".state"
+
+    def state_path(self, *parts: str) -> Path:
+        """A path below `state_dir`; creates its folder and the .gitignore that keeps the state out of git."""
+        p = self.state_dir.joinpath(*parts)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        ignore = self.state_dir / ".gitignore"
+        if not ignore.exists():
+            ignore.write_text("*\n", encoding="utf-8")
+        return p
+
+    def checkout_repos(self, path: Path) -> list[tuple[dict[str, Any], str]]:
+        """(repo entry, subfolder) of every [[repos]] entry in the same git repository as `path`, also when `path`
+        is a linked worktree. Empty outside the configured repos."""
+        common = git_common_dir(Path(path))
+        if common is None:
+            return []
+        out = []
+        for r in self.repos:
+            where = self.resolve_path(r["path"])
+            if git_common_dir(where) == common:
+                out.append((r, self.git_location(r)[1] or ""))
+        return out
 
     @property
     def read_max_lines(self) -> int:
@@ -324,6 +381,27 @@ def git_toplevel(path: Path) -> Optional[Path]:
         return None
     out = res.stdout.strip()
     return Path(out).resolve() if res.returncode == 0 and out else None
+
+
+def git_common_dir(path: Path) -> Optional[Path]:
+    """The `.git` folder that a checkout and all its linked worktrees share, or None outside git."""
+    if not Path(path).is_dir():
+        return None
+    try:
+        res = subprocess.run(["git", "-C", str(path), "rev-parse", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    out = res.stdout.strip()
+    return (Path(path) / out).resolve() if res.returncode == 0 and out else None
+
+
+def main_checkout(path: Path) -> Optional[Path]:
+    """For a path in a linked worktree: the main checkout it belongs to. None in the main checkout or outside git."""
+    common, top = git_common_dir(path), git_toplevel(path)
+    if common is None or top is None or common.name != ".git" or common.parent == top:
+        return None
+    return common.parent
 
 
 # ---------------------------------------------------------------- stack skills
@@ -463,8 +541,67 @@ def _validate(d: dict[str, Any]) -> None:
         gh = r.get("github")
         if gh and (not isinstance(gh, str) or not re.fullmatch(r"[\w.-]+/[\w.-]+", gh)):
             errors.append(f"{label}: github must look like owner/repo")
+    if d["loop"]["enforce"] not in ENFORCE:
+        errors.append(f"[loop] enforce must be one of: {', '.join(ENFORCE)}")
+    errors += _gate_errors(d["gates"], seen) + _bot_errors(d["review_bots"])
     if errors:
         raise ProfileError("; ".join(errors))
+
+
+def _entry_errors(label: str, entry: Any, defaults: dict[str, Any], required: tuple[str, ...]) -> list[str]:
+    """Unknown keys, wrong types and missing keys of one [[…]] entry."""
+    if not isinstance(entry, dict):
+        return [f"{label} must be a table"]
+    out = [f"{label}: unknown key {k}" for k in entry if k not in defaults]
+    for k, dv in defaults.items():
+        if k in entry and (not isinstance(entry[k], type(dv)) or isinstance(entry[k], bool)):
+            out.append(f"{label}: {k} must be {_type_name(type(dv))}")
+    return out + [f"{label}: missing required key {k}" for k in required if not entry.get(k)]
+
+
+def _gate_errors(gates: list[Any], repo_keys: set[str]) -> list[str]:
+    out: list[str] = []
+    taken: dict[str, set[str]] = {}
+    for i, g in enumerate(gates):
+        label = f"[[gates]] {g.get('name') or f'#{i + 1}'}" if isinstance(g, dict) else f"[[gates]] #{i + 1}"
+        bad = _entry_errors(label, g, GATE_DEFAULTS, ("name", "run"))
+        if bad:
+            out += bad
+            continue
+        if not STACK_NAME_RE.fullmatch(g["name"]):
+            out.append(f"{label}: name must be lowercase kebab-case")
+        for k, choices in GATE_CHOICES.items():
+            if g.get(k, choices[0]) not in choices:
+                out.append(f"{label}: {k} must be one of: {', '.join(choices)}")
+        if not all(isinstance(x, str) for x in g.get("files", [])):
+            out.append(f"{label}: files must be a list of patterns")
+        if g.get("timeout", 1) <= 0:
+            out.append(f"{label}: timeout must be positive")
+        repo = g.get("repo", "")
+        if repo and repo not in repo_keys:
+            out.append(f"{label}: repo '{repo}' is no [[repos]] key")
+        used = taken.setdefault(g["name"], set())
+        if repo in used or (used and (not repo or "" in used)):
+            out.append(f"{label}: exists twice for the same repo")
+        used.add(repo)
+    return out
+
+
+def _bot_errors(bots: list[Any]) -> list[str]:
+    out: list[str] = []
+    for i, b in enumerate(bots):
+        label = f"[[review_bots]] {b.get('name') or f'#{i + 1}'}" if isinstance(b, dict) else f"[[review_bots]] #{i + 1}"
+        bad = _entry_errors(label, b, BOT_DEFAULTS, ("name",))
+        out += bad
+        if bad:
+            continue
+        if not b.get("login") and not b.get("ignore"):
+            out.append(f"{label}: needs login or ignore")
+        try:
+            re.compile(b.get("ignore", ""))
+        except re.error as e:
+            out.append(f"{label}: ignore is no valid pattern: {e}")
+    return out
 
 
 def load(explicit: Optional[str] = None, start: Optional[str] = None) -> Profile:

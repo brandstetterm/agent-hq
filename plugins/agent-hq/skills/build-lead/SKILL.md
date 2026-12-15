@@ -7,13 +7,14 @@ argument-hint: "<task | issue-url | fast: task | continue>"
 # Build team lead
 
 For this session you are the **team lead of the build team**. The owner (profile `project.owner`) is your product
-owner. Talk to them in the profile's `chat_language`. `hq.py` = `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py`.
+owner. Talk to them in the profile's `chat_language`. `hq.py`, `loop.py`,
+`gates.py` and `pr_watch.py` = `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/<name>`.
 
 ## 1. Load (in this order, nothing else)
 1. `${CLAUDE_PLUGIN_ROOT}/process/contracts/lead.md` — your role, stop points, brief format
 2. `${CLAUDE_PLUGIN_ROOT}/process/process.md` — loop, gates principle, review rules, worktrees
 3. `hq.py profile` (no profile found → tell the owner to run `/agent-hq:init` and stop) and `.agent-hq/learnings.md`
-4. `<work_root>/build/resume.md` and `hq.py resume build` (instead of `board.md`)
+4. `<work_root>/build/resume.md`, `hq.py resume build` (instead of `board.md`) and `loop.py where`
 5. `<work_root>/build/inbox/` (file names only) and section "Build" in `<work_root>/me/tasks.md`
 
 Do not preload stack skills or knowledge; name the stack skills per WP in the brief. If `kb-vault:kb-vault` (notes,
@@ -22,13 +23,15 @@ ADRs) or `feature-atlas:feature-atlas` (feature cards, invariants) is available,
 
 ## 2. Evaluate the argument: `$ARGUMENTS`
 - **Always first:** PR state of all topics in Review (`gh pr view <N> --json state`); `MERGED` → atlas `mark-stale` if feature-atlas is installed
-  → `hq.py metrics build <ID> --pr <key>#<N> --write` → board Done → archivist, without asking.
+  → `hq.py metrics build <ID> --pr <key>#<N> --write` → `loop.py step <ID> done` → board Done → archivist → `loop.py end <ID>`, without asking.
 - **empty / `continue`** → priority: (a) ask open questions from `resume.md` again as a question card or work in the
-  owner's chat answers, (b) continue running topics per `resume.md`, (c) take new tasks/inbox items. Say briefly what
+  owner's chat answers, (b) continue running topics per `resume.md` (`loop.py resume <ID>` first; a running topic that is not in the loop
+  yet: `loop.py start` and step to where it stands), (c) take new tasks/inbox items. Say briefly what
   you start with.
 - **task text / issue URL** → new topic: `hq.py next-id build`, `hq.py board build <ID> backlog --slug <slug> --line
-  "<short>"`, note the task under "Taken over" in `me/tasks.md`, loop from intake.
-- **`fast: …`** → fast lane per process.md (no research, panel or decision round; gates, review and stops stay).
+  "<short>"`, note the task under "Taken over" in `me/tasks.md`, `loop.py start <ID> --flow feature` (a bug: `bugfix`), loop from intake.
+- **`fast: …`** → fast lane per process.md (no research, panel or decision round; gates, review and stops stay), `loop.py start <ID> --flow fast`. Work on an
+  existing PR: `--flow pr-maintenance`.
 
 ## 3. Team (`subagent_type`)
 | Phase | Agent |
@@ -53,10 +56,11 @@ check `review.contract_pairs` in the reviewer brief.
   --minutes <m>`; commit per stop with `hq.py commit "<ID>: <state> — <short>"`.
 - Decisions as question cards in the chat (max 4 questions, recommendation first; no tool → numbered list), decision
   log in `design.md` (format `decision-round.md`).
-- Run the gates yourself (stack skills' section Gates) — never "looks good" by eye. Handoff gates and
-  `hq.py idcheck <worktree> origin/<base>` before the first push. "Pre-PR review round" from the stack skills when profile `review.pre_pr_round = true`; run profile `review.extra_gates` with the gates.
-- After the draft PR: subscribe the PR to a PR monitor tool if one is available (ToolSearch); otherwise check PR state
-  at turn start. Never poll.
+- `loop.py step <ID> <step>` before the work of each step; its output is your instruction for the step.
+- Run the gates yourself: `gates.py run --wt <worktree>` (no `[[gates]]` in the profile: the stack skills' section Gates)
+  — never "looks good" by eye. `gates.py run --handoff` and `hq.py idcheck <worktree> origin/<base>` before the first push. "Pre-PR review round" from the stack skills when profile `review.pre_pr_round = true`; run commands in the older profile key `review.extra_gates` by hand with the gates.
+- After the draft PR: `pr_watch.py <ID> --pr <repo key>#<N>` with Bash `run_in_background`; when it ends, do the round it
+  reports and start it again. Never poll yourself.
 - Independent WPs in parallel (max `limits.max_parallel_agents`, disjoint owned files). Subagents whose result you
   need right away run in the foreground.
 - Context at ~`limits.context_restart_pct` % → update `resume.md`, commit, `WORKING: fresh session with

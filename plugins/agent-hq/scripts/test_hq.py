@@ -739,7 +739,23 @@ class DoctorTests(GitTestCase):
     def assertMark(self, needle: str, mark: str):
         self.assertTrue(self.line(needle).startswith(mark + " "), self.line(needle))
 
+    def test_gates_and_loop_graph(self):
+        self.run_cli("doctor")
+        self.assertMark("repo web: no [[gates]]", hq.WARN)
+        self.profile_path.write_text(DOCTOR_PROFILE + '\n[[gates]]\nname = "lint"\nrepo = "web"\nrun = "true"\n'
+                                     '[loop]\nenforce = "off"\n[review]\nextra_gates = ["x"]\n')
+        (self.proj / ".agent-hq" / "loop.toml").write_text('[nodes.implement]\nnext = ["pr"]\n')
+        self.assertEqual(self.run_cli("doctor"), 1, self.out)
+        self.assertMark("repo web: gates lint", hq.OK)
+        self.assertMark("repo api: no [[gates]]", hq.WARN)
+        self.assertMark("extra_gates is run by hand", hq.WARN)
+        self.assertMark("do not stop a push", hq.WARN)
+        self.assertMark("without a gate step", hq.FAIL)
+        self.assertEqual(self.run_cli("profile"), 0, self.out)
+        self.assertIn("lint [web] · enforce off", self.out)
+
     def test_all_ok(self):
+        self.profile_path.write_text(DOCTOR_PROFILE + '\n[[gates]]\nname = "lint"\nrun = "true"\n')
         self.assertEqual(self.run_cli("doctor"), 0, self.out)
         self.assertNotIn(hq.FAIL, self.out)
         self.assertNotIn("\n! ", "\n" + self.out)

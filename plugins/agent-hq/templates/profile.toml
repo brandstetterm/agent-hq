@@ -50,8 +50,29 @@ design_source = "none"           # figma | none
 [review]
 max_rounds = 3                   # review / bot rounds before the rest goes to the owner
 pre_pr_round = false             # run the stack skill's "Pre-PR review round" before the first push
-extra_gates = []                 # extra commands the lead runs with the gates, e.g. ["uv run poe complexity"]
 contract_pairs = []              # e.g. ["web:types/api.ts <-> api:app/schemas.py"]
+
+# One [[gates]] block per check (init proposes them, /agent-hq:add-gate adds more). gates.py runs them, the guard hook
+# lets a branch be pushed only when they are green for its last commit. Without any block nothing is enforced.
+# [[gates]]
+# name = "types"                 # kebab-case, shown in the output and the panel
+# run = "pnpm exec tsc --noEmit" # exit code 0 = passed. Placeholders: {changed} {base} {wt} {project}
+# repo = "web"                   # optional: only for this [[repos]] key
+# files = ["src/**/*.ts", "!**/*.test.ts"]   # optional: only when one of these changed; they fill {changed}
+# when = "wp"                    # wp = after every change (default) | handoff = only before the first push
+# mode = "block"                 # block = red stops the push (default) | report = shown, never stops anything
+# on_fail = "test-writer"        # optional: who gets the output (default implementer)
+# timeout = 900                  # seconds
+
+[loop]
+enforce = "block"                # block | warn | off: push gate, gate steps of the loop, stop without a stop line
+
+# Review bots on your PRs (leave out without one). pr_watch.py wakes the lead for every comment of others; `ignore`
+# mutes the ones without a finding.
+# [[review_bots]]
+# name = "Acme Review"
+# login = "acme-review"          # optional: only comments of this GitHub account
+# ignore = "\\b0 findings\\b"    # regular expression
 
 [guardrails]
 read_max_lines = 400             # read brake for read-only roles
