@@ -58,9 +58,8 @@ BUILTIN_STACK_SKILLS = {
 }
 # layering: a stack implies its base stacks, which load first (nextjs -> react -> typescript)
 STACK_IMPLIES = {"react": ("typescript",), "nextjs": ("react",)}
-# legacy stack names (0.2): kept for one minor version, `hq.py doctor` warns; name -> replacement stack
-LEGACY_STACK_ALIASES = {"nextjs-pnpm": "nextjs", "python-uv": "python"}
-LEGACY_REMOVED_IN = "0.5.0"
+# stack names of 0.2, gone since 0.5.0: no skill, `hq.py doctor` names the replacement
+RETIRED_STACKS = {"nextjs-pnpm": "nextjs", "python-uv": "python"}
 STACK_NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SKILL_NAME_RE = re.compile(r"[A-Za-z0-9][\w.-]*(?::[A-Za-z0-9][\w.-]*)?")
 
@@ -424,7 +423,7 @@ def stack_names(repo: dict[str, Any]) -> list[str]:
 
 
 def expand_stacks(names: list[str]) -> list[str]:
-    """Legacy aliases replaced, implied base stacks added before each layer, duplicates dropped (base → top)."""
+    """Implied base stacks added before each layer, duplicates dropped (base → top)."""
     out: list[str] = []
 
     def add(n: str) -> None:
@@ -435,19 +434,17 @@ def expand_stacks(names: list[str]) -> list[str]:
 
     for n in names:
         if n != STACK_OTHER:
-            add(LEGACY_STACK_ALIASES.get(n, n))
+            add(n)
     return out
 
 
 def resolve_stack_skills(repo: dict[str, Any]) -> dict[str, Any]:
     """Which skills a WP in this repo loads, base first (CONVENTIONS §7). Returns
     {"skills": [names], "entries": [{"skill", "kind", "stack"}], "stacks": [expanded stack names],
-     "kind": "explicit" | "resolved" | "none", "legacy": {alias: replacement}}.
+     "kind": "explicit" | "resolved" | "none"}.
     `stack_skill` (string or list) overrides everything; else per expanded stack name: built-in pack, or the
     project-local skill `stack-<name>`; `other` alone loads no skill. Entry kinds: explicit | builtin | local."""
-    names = stack_names(repo)
-    legacy = {n: LEGACY_STACK_ALIASES[n] for n in names if n in LEGACY_STACK_ALIASES}
-    stacks = expand_stacks(names)
+    stacks = expand_stacks(stack_names(repo))
     explicit = [x.strip() for x in _as_list(repo.get("stack_skill")) if x and x.strip()]
     if explicit:
         entries = [{"skill": sk, "kind": "explicit", "stack": None} for sk in dict.fromkeys(explicit)]
@@ -456,8 +453,7 @@ def resolve_stack_skills(repo: dict[str, Any]) -> dict[str, Any]:
         entries = [{"skill": BUILTIN_STACK_SKILLS[n], "kind": "builtin", "stack": n} if n in BUILTIN_STACK_SKILLS
                    else {"skill": local_stack_skill(n), "kind": "local", "stack": n} for n in stacks]
         kind = "resolved" if entries else "none"
-    return {"skills": [e["skill"] for e in entries], "entries": entries, "stacks": stacks, "kind": kind,
-            "legacy": legacy}
+    return {"skills": [e["skill"] for e in entries], "entries": entries, "stacks": stacks, "kind": kind}
 
 
 def stack_label(repo: dict[str, Any]) -> str:

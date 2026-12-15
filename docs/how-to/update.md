@@ -35,6 +35,35 @@ Back to the [README](../../README.md).
 A running topic is safe to continue after an update: its state is in the work root, and the new lead picks it up with
 `/agent-hq:build-lead continue`.
 
+## 0.4 → 0.5 (one status file per topic)
+
+Each topic now has a `status.md`; `board.md`, `resume.md` and `Desk.md` are generated from them. Until you migrate, `hq.py`
+stops with a message and changes nothing.
+
+1. **End running lead sessions** of the project. An old session would go on writing `board.md` by hand.
+2. Update the plugins (above), then look at what would happen:
+
+   ```bash
+   python3 <path to agent-hq>/plugins/agent-hq/scripts/hq.py migrate --dry-run
+   ```
+
+   Or start `/agent-hq:build-lead continue`: the lead shows you the same and asks.
+3. Run it without `--dry-run`. Lines starting with `!` are contradictions in the old board, e.g. one ID in two columns.
+4. **Go through `resume-old.md` once** with the lead: open questions and next steps into the topics, what remains of
+   finished topics as `- [ ]` lines under `## Follow-ups` in their archive notes. The script cannot split free text safely.
+
+Nothing is deleted: the old files stay as `board-old.md` and `resume-old.md` until you remove them, the team `timelog.md`
+stays where it is. The next `hq.py commit` takes the three generated files out of git.
+The `README.md` in your work root still describes the old files; replace it with the
+[new one](../../plugins/agent-hq/templates/work/README.md) if you did not change it.
+
+Also changed:
+
+- **The column follows the loop step.** Rules in `learnings.md` that ask for `hq.py board …` after a step can go.
+- **Own skills or scripts** that call `board`, `next-id`, `resume`, `summary` or `desk` work until 0.6.0
+  ([replacements](../reference/hq-cli.md#older-commands)).
+- **`stack = "nextjs-pnpm"` or `"python-uv"`** no longer resolves, as announced: write `"nextjs"` or `"python"`.
+
 ## 0.3 → 0.4 (enforced gates, the loop, PR watcher, panel)
 
 Your profile keeps working, and nothing blocks a push until you add `[[gates]]`. After updating:
@@ -88,7 +117,7 @@ The core and the stack packs change only in wording.
 
 2. The profile keeps working: `stack = "nextjs-pnpm"` resolves to `typescript, react, nextjs` and `stack = "python-uv"`
    to `python`. `hq.py doctor` warns (`!`) about each legacy name; change the line to `stack = "nextjs"` or
-   `stack = "python"` when convenient. The aliases are removed in 0.5.0.
+   `stack = "python"`. Since 0.5.0 the old names no longer resolve.
 
 3. Scripts that read `hq.py profile --json`: `repos[].stack_skills` is the new list (base first);
    `repos[].stack_skill` now holds only the top layer.

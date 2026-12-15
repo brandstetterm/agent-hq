@@ -15,7 +15,7 @@ notes, but it never writes product code or tests. Each piece of work goes to a *
 a researcher, a test-writer, an implementer, a reviewer. A subagent starts with a fresh context that holds only its
 brief, the member contract and the stack skill. It writes its result into a file and returns at most 15 lines. The
 lead keeps a small context and can run for a whole feature. When it gets close to `limits.context_restart_pct`, it
-writes `resume.md` and you continue in a fresh session.
+notes the next step in the topic's `status.md` and you continue in a fresh session.
 
 A **work package** is the unit of delegation: one agent, one goal, its own files, its own worktree. Packages with
 disjoint files run in parallel. One issue still becomes one PR; packages are internal.
@@ -32,7 +32,7 @@ experts disagree reach you. Your answer goes verbatim into the decision log, and
 silently: a reviewer that disagrees has to ask.
 
 The chat is your only interface on purpose. You do not have to watch a dashboard or read boards. `Desk.md` lists what
-waits on you, generated from the boards. Every lead turn ends with one line: `USER INPUT REQUIRED`, `REVIEW READY` or
+waits on you, generated from the status of the topics. Every lead turn ends with one line: `USER INPUT REQUIRED`, `REVIEW READY` or
 `WORKING`.
 
 ## Nothing leaves your machine without your yes
@@ -71,16 +71,17 @@ reviews the whole diff once more before the push: one role at level small, the s
 
 ## Notes in your project, in plain Markdown
 
-Boards, research, designs with decision logs, ledgers, timelogs and the archive live in the **work root** inside your
+Status, research, designs with decision logs, ledgers, timelogs and the archive live in the **work root** inside your
 project, as plain Markdown. That has several effects:
 
-- A fresh session, another machine or a teammate can continue from `resume.md` and the topic files.
+- A fresh session, another machine or a teammate can continue from the topic files.
 - The trail of why something was built a certain way is reviewable and versioned with git.
 - Any editor works; the folder is also a valid Obsidian vault.
 - You own the data. Nothing is in a service or in the plugin.
 
-Big generated files (boards, Desk, timelogs) are maintained by `hq.py`, not edited by hand, so the lead never loads
-them whole and parallel sessions do not overwrite each other. Work IDs stay in the notes: `hq.py idcheck` stops them
+Where a topic stands is in exactly one small file, its `status.md`. Board, resume and Desk are generated from these files:
+parallel sessions write different files and cannot overwrite each other, and an overview never says something else than
+the topic. A database would do this too, but it cannot be read in an editor, merged by git or corrected by hand. Work IDs stay in the notes: `hq.py idcheck` stops them
 before they reach product code, commits or PR text.
 
 ## Guardrails as hooks, not as instructions

@@ -43,7 +43,7 @@ to its profile-free rules.
 
 | Key | Type | Default | Example | Read by |
 |-----|------|---------|---------|---------|
-| `build` | string | `"B"` | `"F"` | `hq.py next-id/board/log/summary/metrics` (topic IDs `B-001`), `hq.py idcheck` (leak pattern) |
+| `build` | string | `"B"` | `"F"` | every topic command of `hq.py` (topic IDs `B-001`), `hq.py idcheck` (leak pattern) |
 | `office` | string | `"O"` | `"R"` | same, for the office team |
 
 Rules: 1–5 uppercase letters or digits, starting with a letter; `build` and `office` must differ. Pick prefixes that
@@ -101,8 +101,7 @@ layer for 0.2 callers):
    - any other name `<n>` → the project-local skill `stack-<n>` in `.claude/skills/stack-<n>/SKILL.md`.
 3. `other` → no stack skill. Gates and worktree commands for that repo must be in `.agent-hq/learnings.md`.
 
-**Legacy aliases** (0.2 names, kept until 0.5.0; `hq.py doctor` warns with `!`): `nextjs-pnpm` → `nextjs`
-(typescript, react, nextjs), `python-uv` → `python`. Change the profile line when convenient.
+The 0.2 names `nextjs-pnpm` and `python-uv` no longer exist since 0.5.0. Use `nextjs` and `python`; `hq.py doctor` names them.
 
 See [Add a stack](../how-to/add-a-stack.md).
 
@@ -196,7 +195,7 @@ See [Hooks](hooks.md).
 | Key | Type | Default | Example | Read by |
 |-----|------|---------|---------|---------|
 | `max_parallel_agents` | integer | `4` | `2` | leads: subagents at once (WPs, panel roles, parallel PR reviews) |
-| `context_restart_pct` | integer | `60` | `50` | leads: at about this context use they save `resume.md`, commit and ask you to continue in a fresh session |
+| `context_restart_pct` | integer | `60` | `50` | leads: at about this context use they save the next step, commit and ask you to continue in a fresh session |
 
 ## `[external_effects]`
 

@@ -34,7 +34,8 @@ next = ["handoff", "implement"]
 labels = { handoff = "pass", implement = "blocker" }
 ```
 
-`do` is the instruction the lead gets at this step, so name the role and what it should do. How to write the role:
+Add `column = "Review"` to a step to choose its [board column](../explanation/the-loop.md#why-the-board-follows-the-loop);
+without it the topic keeps the column it had. `do` is the instruction the lead gets at this step, so name the role and what it should do. How to write the role:
 [Add a role](add-a-role.md).
 
 ## Change or add a flow

@@ -24,7 +24,7 @@ Where an approved change lands:
 
 ## `optimize` (default)
 1. Read (targeted, not whole files): the last retro protocol in `<work_root>/build/archive/retro-*.md` (its date =
-   since), balance rows in `<work_root>/*/timelog.md` (grep), `hq.py resume build` / `hq.py resume office`, archive
+   since), `hq.py list --done 50` (result, duration, agent time), `hq.py list`, archive
    summaries since the last retro (metrics blocks), `ledger.md` of active topics, `.agent-hq/learnings.md`, and
    `git -C <work_root> log --since=<last retro> --stat` if work_root is in git.
 2. Optional (one `agent-hq:researcher`): session transcripts of the last days in `~/.claude/projects/<encoded project

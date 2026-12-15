@@ -21,30 +21,6 @@ hq = importlib.util.module_from_spec(_spec)
 sys.modules["agent_hq_hq"] = hq
 _spec.loader.exec_module(hq)  # type: ignore[union-attr]
 
-BOARD = """# Board — build
-
-## Backlog
-- [B-089] drop-settings — later
-
-## Research
-
-## Decision
-- [B-007] runs-tab — waiting for decision
-## Design
-
-## Ready
-## In Progress
-
-## Review
-- [B-090] stageshow — PR open
-- [B-085] mascot-characters — draft PR · CI running
-## Done
-- [B-091] composer-two-row — [web #7087](https://github.com/example-org/web/pull/7087) merged
-- [B-085] mascot-characters — PR merged · [archive](archive/B-085.md)
-- [B-014] message-queue — web #6381
-- [B-014] iteration-progress — web #6298
-"""
-
 PROFILE = """
 [project]
 name = "Example"
@@ -78,86 +54,6 @@ def git_env(tmp: Path) -> dict:
 
 def sh(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout
-
-
-class BoardTests(unittest.TestCase):
-    def test_resolve_column(self):
-        self.assertEqual(hq.resolve_column("review"), "Review")
-        self.assertEqual(hq.resolve_column("in-progress"), "In Progress")
-        self.assertEqual(hq.resolve_column("in_progress"), "In Progress")
-        self.assertEqual(hq.resolve_column("DONE"), "Done")
-        self.assertEqual(hq.resolve_column("back"), "Backlog")
-        for bad in ("d", "", "later"):  # Decision / Design / Done ambiguous
-            with self.assertRaises(hq.HQError):
-                hq.resolve_column(bad)
-
-    def test_heading_with_owner_suffix_counts_as_review(self):
-        text = BOARD.replace("## Review\n", "## Review (Alex)\n")
-        self.assertEqual(len(hq.parse_board(text)["Review"]), 2)
-
-    def test_dedup_keeps_line_already_in_target(self):
-        text, notes = hq.move_item(BOARD, "B-085", "Done")
-        cols = hq.parse_board(text)
-        self.assertEqual([l for l in cols["Review"] if "B-085" in l], [])
-        done = [l for l in cols["Done"] if "B-085" in l]
-        self.assertEqual(done, ["- [B-085] mascot-characters — PR merged · [archive](archive/B-085.md)"])
-        self.assertIn("removed 1 duplicate(s) of B-085", notes)
-        self.assertEqual(cols["Done"][1], done[0])  # kept in place
-
-    def test_new_item_goes_to_top(self):
-        text, _ = hq.move_item(BOARD, "B-090", "Done")
-        self.assertEqual(hq.parse_board(text)["Done"][0], "- [B-090] stageshow — PR open")
-
-    def test_update_in_place(self):
-        text, _ = hq.move_item(BOARD, "B-090", "review", new_line="stageshow — PR approved")
-        self.assertEqual(hq.parse_board(text)["Review"][0], "- [B-090] stageshow — PR approved")
-
-    def test_move_with_new_line(self):
-        text, _ = hq.move_item(BOARD, "B-007", "in progress", new_line="runs-tab — building")
-        cols = hq.parse_board(text)
-        self.assertEqual(cols["In Progress"], ["- [B-007] runs-tab — building"])
-        self.assertEqual(cols["Decision"], [])
-
-    def test_create_missing_requires_line(self):
-        with self.assertRaises(hq.HQError):
-            hq.move_item(BOARD, "B-200", "Research")
-        text, notes = hq.move_item(BOARD, "B-200", "Research", new_line="- [B-200] new-topic — intake")
-        self.assertEqual(hq.parse_board(text)["Research"], ["- [B-200] new-topic — intake"])
-        self.assertIn("created B-200", notes)
-
-    def test_create_with_slug_prepends_it(self):
-        text, _ = hq.move_item(BOARD, "B-201", "backlog", new_line="Dark mode toggle", slug="dark-mode")
-        self.assertEqual(hq.parse_board(text)["Backlog"][0], "- [B-201] dark-mode — Dark mode toggle")
-        text, _ = hq.move_item(BOARD, "B-202", "backlog", new_line="dark-mode — x", slug="dark-mode")
-        self.assertEqual(hq.parse_board(text)["Backlog"][0], "- [B-202] dark-mode — x")
-
-    def test_different_slugs_need_slug(self):
-        with self.assertRaises(hq.HQError):
-            hq.move_item(BOARD, "B-014", "Done")
-        text, _ = hq.move_item(BOARD, "B-014", "Backlog", slug="iteration-progress")
-        cols = hq.parse_board(text)
-        self.assertIn("- [B-014] iteration-progress — web #6298", cols["Backlog"])
-        self.assertIn("- [B-014] message-queue — web #6381", cols["Done"])
-
-    def test_missing_heading(self):
-        with self.assertRaises(hq.HQError):
-            hq.move_item("# Board\n## Backlog\n", "B-001", "Done", new_line="x")
-
-    def test_other_lines_untouched(self):
-        text, _ = hq.move_item(BOARD, "B-090", "Done")
-        self.assertEqual(len(text.splitlines()), len(BOARD.splitlines()))
-        self.assertTrue(text.startswith("# Board — build\n\n## Backlog\n"))
-
-    def test_open_items_skip_backlog_done(self):
-        out = hq.open_items(BOARD, width=30)
-        self.assertIn("Decision:", out)
-        self.assertNotIn("Backlog:", out)
-        self.assertNotIn("Done:", out)
-        self.assertTrue(all(len(l) <= 32 for l in out))
-
-    def test_pr_from_board(self):
-        self.assertEqual(hq.pr_from_board(BOARD, "B-091"), "example-org/web#7087")
-        self.assertIsNone(hq.pr_from_board(BOARD, "B-007"))
 
 
 class ParsingTests(unittest.TestCase):
@@ -249,15 +145,6 @@ class ParsingTests(unittest.TestCase):
         self.assertTrue(hq.FAILURE_TITLE_RE.search('Revert "feat: x"'))
         self.assertFalse(hq.FAILURE_TITLE_RE.search("feat: prefix fixture"))
 
-    def test_summary_row(self):
-        es = [hq.parse_entry("- 2026-11-24 14:50 B-091 [min=3] intake"),
-              hq.parse_entry("- 2026-11-24 15:20 B-091 [stage=gates min=12] wp done")]
-        row = hq.summary_row("B-091", "intake-merge", "merged", es, dt.datetime(2026, 11, 24, 16, 0))
-        self.assertEqual(row, "| 2026-11-24 | B-091 | intake-merge | merged "
-                              "(elapsed 1h 10m since 2026-11-24 14:50, agent 15m) |")
-        self.assertEqual(hq.summary_row("B-001", "p", "a|b", [], dt.datetime(2026, 1, 1)),
-                         "| 2026-01-01 | B-001 | p | a\\|b |")
-
 
 class CliTestCase(unittest.TestCase):
     """A project with a profile, a work root and both teams in a temp dir."""
@@ -273,13 +160,11 @@ class CliTestCase(unittest.TestCase):
         (t / "topics" / "B-100-foo").mkdir(parents=True)
         (t / "archive").mkdir()
         (t / "inbox").mkdir()
-        (t / "board.md").write_text(BOARD)
+        (t / "topics" / "B-100-foo" / "status.md").write_text("---\nid: B-100\ntitle: Foo\ncolumn: In Progress\n---\n")
         (t / "timelog.md").write_text("# Timelog — build\n\n| Date | ID | Phase | Result |\n|---|---|---|---|\n"
                                       "- 2026-11-24 10:00 B-091 x")
         (t / "archive" / "B-091-composer.md").write_text("# B-091\n\n## Timelog\n- x\n")
         (self.root / "office").mkdir()
-        (self.root / "office" / "board.md").write_text("# Board — office\n\n## Decision\n- [O-003] triage — pick\n"
-                                                        "## Review\n## Done\n")
         self.t = self.root / "build"
         self.clock = mock.patch.object(hq, "now", return_value=dt.datetime(2026, 11, 27, 9, 5))
         self.clock.start()
@@ -300,68 +185,16 @@ class CliTestCase(unittest.TestCase):
 
 
 class FileCommandTests(CliTestCase):
-    def test_board_refreshes_desk(self):
-        (self.t / "topics" / "B-007-runs-tab").mkdir()
-        (self.t / "topics" / "B-007-runs-tab" / "design.md").write_text("# d\n")
-        self.assertEqual(self.run_cli("board", "build", "B-085", "Done"), 0)
-        self.assertIn("B-085 -> Done", self.out)
-        desk = (self.root / "Desk.md").read_text()
-        self.assertIn("Waiting on Alex", desk)
-        self.assertIn("## Decision needed (2)", desk)
-        self.assertIn("- **build** [B-007] runs-tab — waiting for decision · "
-                      "[design](build/topics/B-007-runs-tab/design.md)", desk)
-        self.assertIn("- **office** [O-003] triage — pick", desk)
-        self.assertIn("## Review / approval (1)", desk)
-        self.assertIn("[B-090] stageshow", desk)
-        self.assertNotIn("B-085", desk)
-
-    def test_board_create_via_cli_with_slug(self):
-        self.assertEqual(self.run_cli("board", "build", "B-150", "backlog", "--slug", "dark-mode",
-                                      "--line", "Dark mode toggle"), 0)
-        self.assertIn("- [B-150] dark-mode — Dark mode toggle", (self.t / "board.md").read_text())
-
-    def test_board_rejects_foreign_id(self):
-        self.assertEqual(self.run_cli("board", "build", "O-003", "Done"), 1)
-        self.assertIn("not a build ID", self.err)
-
-    def test_desk_empty(self):
-        (self.t / "board.md").write_text("# Board\n\n## Decision\n## Review\n## Done\n- [B-001] x\n")
-        (self.root / "office" / "board.md").write_text("# Board\n\n## Decision\n")
-        self.assertEqual(self.run_cli("desk"), 0)
-        desk = (self.root / "Desk.md").read_text()
-        self.assertIn("Nothing open.", desk)
-        self.assertNotIn("## Decision", desk)
-
-    def test_resume(self):
-        self.assertEqual(self.run_cli("resume", "build"), 0)
-        self.assertIn("Review:", self.out)
-        self.assertNotIn("drop-settings", self.out)
-        (self.t / "board.md").write_text("# Board\n\n## Backlog\n- [B-001] x\n")
-        self.run_cli("resume", "build")
-        self.assertEqual(self.out.strip(), "(no open topics)")
-
-    def test_next_id(self):
-        self.assertEqual(self.run_cli("next-id", "build"), 0)
-        self.assertEqual(self.out.strip(), "B-101")  # topics/B-100-foo is the highest
-        (self.t / "inbox" / "B-140-idea.md").write_text("x")
-        self.run_cli("next-id", "build")
-        self.assertEqual(self.out.strip(), "B-141")
-        self.run_cli("next-id", "office")
-        self.assertEqual(self.out.strip(), "O-004")
-
-    def test_next_id_empty_team(self):
-        (self.root / "office" / "board.md").write_text("# Board\n")
-        self.run_cli("next-id", "office")
-        self.assertEqual(self.out.strip(), "O-001")
-
-    def test_log_to_topic_and_team_with_tags(self):
+    def test_log_to_topic_and_archive_note_with_tags(self):
         self.assertEqual(self.run_cli("log", "build", "B-100", "WP", "done", "--stage", "gates",
                                       "--blockers", "1", "--minutes", "4"), 0)
         self.assertEqual((self.t / "topics/B-100-foo/timelog.md").read_text(),
                          "# Timelog — B-100-foo\n\n- 2026-11-27 09:05 B-100 [stage=gates blockers=1 min=4] WP done\n")
         self.run_cli("log", "build", "B-091", "addendum", "--sid", "0123abcd-ef")
-        self.assertTrue((self.t / "timelog.md").read_text()
-                        .endswith("B-091 x\n- 2026-11-27 09:05 B-091 [sid=0123abcd-ef] addendum\n"))
+        self.run_cli("log", "build", "B-091", "more")
+        self.assertTrue((self.t / "archive/B-091-composer.md").read_text().endswith(
+            "\n\n## Log\n- 2026-11-27 09:05 B-091 [sid=0123abcd-ef] addendum\n- 2026-11-27 09:05 B-091 more\n"))
+        self.assertEqual(self.run_cli("log", "build", "B-555", "x"), 1)
 
     def test_log_validates(self):
         self.assertEqual(self.run_cli("log", "build", "B-100", "x", "--stage", "lint"), 1)
@@ -369,20 +202,8 @@ class FileCommandTests(CliTestCase):
         self.assertEqual(self.run_cli("log", "build", "B-100", "x", "--blockers", "-1"), 1)
         self.assertEqual(self.run_cli("log", "build", "B-100", "x", "--sid", "not a uuid!"), 1)
 
-    def test_summary_uses_topic_log(self):
-        self.run_cli("log", "build", "B-100", "start", "--minutes", "4")
-        self.assertEqual(self.run_cli("summary", "build", "B-100", "intake", "ok"), 0)
-        last = (self.t / "timelog.md").read_text().splitlines()[-1]
-        self.assertEqual(last, "| 2026-11-27 | B-100 | intake | ok (elapsed 0m since 2026-11-27 09:05, agent 4m) |")
-
-    def test_summary_adds_header_when_missing(self):
-        self.assertEqual(self.run_cli("summary", "office", "O-003", "done", "published"), 0)
-        text = (self.root / "office" / "timelog.md").read_text()
-        self.assertTrue(text.startswith("# Timelog — office\n\n| Date | ID | Phase | Result |\n|---|---|---|---|\n"))
-        self.assertIn("| 2026-11-27 | O-003 | done | published |", text)
-
     def test_unknown_team(self):
-        self.assertEqual(self.run_cli("resume", "nope"), 1)
+        self.assertEqual(self.run_cli("list", "nope"), 1)
         self.assertIn("unknown team", self.err)
 
     def test_root_override_without_profile(self):
@@ -390,9 +211,9 @@ class FileCommandTests(CliTestCase):
         cwd = os.getcwd()
         os.chdir("/")
         try:
-            self.assertEqual(self.run_cli("--root", str(self.root), "next-id", "build"), 0)
-            self.assertEqual(self.out.strip(), "B-101")
-            self.assertEqual(self.run_cli("next-id", "build"), 1)
+            self.assertEqual(self.run_cli("--root", str(self.root), "list", "build"), 0)
+            self.assertIn("[B-100] foo", self.out)
+            self.assertEqual(self.run_cli("list", "build"), 1)
             self.assertIn("no .agent-hq/profile.toml", self.err)
             self.assertEqual(self.run_cli("--root", str(self.root), "profile"), 1)
         finally:
@@ -403,14 +224,14 @@ class FileCommandTests(CliTestCase):
         cwd = os.getcwd()
         os.chdir(self.t)
         try:
-            self.assertEqual(self.run_cli("next-id", "build"), 0)
-            self.assertEqual(self.out.strip(), "B-101")
+            self.assertEqual(self.run_cli("list", "build"), 0)
+            self.assertIn("[B-100] foo", self.out)
         finally:
             os.chdir(cwd)
 
     def test_invalid_profile_is_reported(self):
         self.profile_path.write_text("[project]\nname = 'x'\n")
-        self.assertEqual(self.run_cli("desk"), 1)
+        self.assertEqual(self.run_cli("views"), 1)
         self.assertIn("missing required key [project] owner", self.err)
 
     def test_profile_command(self):
@@ -493,7 +314,13 @@ class MetricsTests(CliTestCase):
         self.assertNotIn("#7101", out)
         self.assertEqual(self.gh_calls[0], ["api", "repos/example-org/web/pulls/7087"])
 
-    def test_metrics_pr_from_board_and_write_archive(self):
+    def test_metrics_pr_from_the_topic_and_write_archive(self):
+        self.run_cli("set", "B-100", "--pr", "web#1", "--pr", "web#2")
+        self.run_cli("metrics", "build", "B-100")
+        self.assertEqual(self.gh_calls.pop(0), ["api", "repos/example-org/web/pulls/2"])
+        self.gh_calls.clear()
+        note = self.t / "archive" / "B-091-composer.md"
+        note.write_text('---\nprs: ["web#7087"]\n---\n' + note.read_text())
         self.assertEqual(self.run_cli("metrics", "build", "B-091", "--write"), 0)
         self.assertEqual(self.gh_calls[0], ["api", "repos/example-org/web/pulls/7087"])
         arch = (self.t / "archive" / "B-091-composer.md").read_text()
@@ -508,7 +335,7 @@ class MetricsTests(CliTestCase):
 
     def test_metrics_without_pr_and_gh_failure(self):
         self.run_cli("metrics", "build", "B-100")
-        self.assertIn("- PR: none given or found", self.out)
+        self.assertIn("- PR: none given and none in the topic", self.out)
         self.gh.stop()
         with mock.patch.object(hq, "gh_json", side_effect=hq.HQError("gh CLI not found")):
             self.run_cli("metrics", "build", "B-100", "--pr", "web#1")
@@ -519,11 +346,6 @@ class MetricsTests(CliTestCase):
         ctx = hq.make_ctx(None, None)
         with self.assertRaises(hq.HQError):
             hq.write_metrics(ctx, "build", "B-999", "## Metrics\n")
-
-    def test_balance_rows_in_metrics(self):
-        self.run_cli("summary", "build", "B-100", "intake", "ok")
-        self.run_cli("metrics", "build", "B-100")
-        self.assertIn("- Balance table: intake: ok (", self.out)
 
 
 class GitTestCase(CliTestCase):
@@ -552,13 +374,13 @@ class CommitTests(GitTestCase):
         (self.proj / "product.txt").write_text("v2\n")         # outside work root: must stay out
         (self.proj / "staged.txt").write_text("other session\n")
         sh(self.proj, "add", "staged.txt")                       # staged by someone else: must stay out
-        self.assertEqual(self.run_cli("commit", "hq: board"), 0)
+        self.assertEqual(self.run_cli("commit", "hq: state"), 0)
         self.assertIn("committed", self.out)
         files = self.committed_files()
-        self.assertIn("notes/work/build/board.md", files)
+        self.assertIn("notes/work/build/topics/B-100-foo/status.md", files)
         self.assertNotIn("product.txt", files)
         self.assertNotIn("staged.txt", files)
-        self.assertEqual(sh(self.proj, "log", "-1", "--format=%s").strip(), "hq: board")
+        self.assertEqual(sh(self.proj, "log", "-1", "--format=%s").strip(), "hq: state")
         status = sh(self.proj, "status", "--porcelain")
         self.assertIn(" M product.txt", status)
         self.assertIn("A  staged.txt", status)
@@ -566,12 +388,12 @@ class CommitTests(GitTestCase):
     def test_commits_only_given_paths(self):
         sh(self.proj, "add", "-A")
         sh(self.proj, "commit", "-qm", "baseline")
-        (self.t / "board.md").write_text(BOARD + "\n")
+        (self.t / "archive" / "B-091-composer.md").write_text("new\n")
         (self.t / "timelog.md").write_text("changed\n")
         (self.t / "topics" / "B-100-foo" / "new.md").write_text("n\n")
-        self.assertEqual(self.run_cli("commit", "hq: two", "build/board.md", str(self.t / "topics")), 0)
+        self.assertEqual(self.run_cli("commit", "hq: two", "build/archive/B-091-composer.md", str(self.t / "topics")), 0)
         self.assertEqual(self.committed_files(),
-                         ["notes/work/build/board.md", "notes/work/build/topics/B-100-foo/new.md"])
+                         ["notes/work/build/archive/B-091-composer.md", "notes/work/build/topics/B-100-foo/new.md"])
         self.assertIn("notes/work/build/timelog.md", sh(self.proj, "status", "--porcelain"))
 
     def test_deleted_file_is_committed(self):
@@ -586,6 +408,35 @@ class CommitTests(GitTestCase):
         self.assertEqual(self.run_cli("commit", "x", str(self.proj / "product.txt")), 1)
         self.assertIn("outside the work root", self.err)
         self.assertEqual(self.run_cli("commit", "x", "../../product.txt"), 1)
+
+    def test_views_leave_git_with_the_next_commit(self):
+        views = ["notes/work/Desk.md", "notes/work/build/board.md", "notes/work/build/resume.md"]
+        self.profile_path.write_text(PROFILE.replace('root = "notes/work"', 'root = "notes/work"\ngit = false'))
+        self.run_cli("views")  # no .gitignore yet, so git tracks them
+        self.profile_path.write_text(PROFILE)
+        sh(self.proj, "add", "-A")
+        sh(self.proj, "commit", "-qm", "before 0.5")
+        self.assertIn(views[1], sh(self.proj, "ls-files"))
+        self.run_cli("set", "B-100", "--next", "x")
+        self.assertEqual(self.run_cli("commit", "hq: state", "build/topics"), 0, self.err)
+        tracked = sh(self.proj, "ls-files").split()
+        for v in views:
+            self.assertNotIn(v, tracked)
+            self.assertTrue((self.proj / v).is_file())
+        self.run_cli("commit", "hq: rest")
+        self.assertEqual(sh(self.proj, "status", "--porcelain"), "")
+
+    def test_waits_for_the_index_lock(self):
+        lock = self.proj / ".git" / "index.lock"
+        lock.write_text("")
+        with mock.patch.object(hq.time, "sleep", side_effect=lambda _: lock.unlink(missing_ok=True)):
+            self.assertEqual(self.run_cli("commit", "hq: state"), 0, self.err)
+        lock.write_text("")
+        (self.t / "x.md").write_text("x")
+        with mock.patch.object(hq.time, "sleep"):
+            self.assertEqual(self.run_cli("commit", "hq: state"), 1)
+        self.assertIn("index.lock", self.err)
+        lock.unlink()
 
     def test_nothing_to_commit(self):
         sh(self.proj, "add", "-A")
@@ -678,7 +529,7 @@ class DoctorTests(GitTestCase):
         super().setUp()
         tmp = Path(self.tmp.name).resolve()
         self.profile_path.write_text(DOCTOR_PROFILE)
-        (self.root / "Desk.md").write_text("# Desk\n")
+        self.run_cli("views")
         self.home = tmp / "home"
         self.home.mkdir()
         self.bin = tmp / "bin"
@@ -783,10 +634,21 @@ class DoctorTests(GitTestCase):
 
     def test_work_root_problems(self):
         (self.root / "Desk.md").unlink()
-        (self.root / "office" / "board.md").unlink()
+        self.assertEqual(self.run_cli("doctor"), 0)
+        self.assertMark("Desk.md missing — hq.py views", hq.WARN)
+        (self.t / "topics" / "B-101-bare").mkdir()
+        (self.t / "topics" / "B-100-foo" / "status.md").write_text("---\ncolumn: Nope\n---\n")
+        (self.t / "topics" / "B-091-other").mkdir()
+        self.run_cli("doctor")
+        self.assertMark("B-101-bare: has no status.md", hq.WARN)
+        self.assertMark("B-100-foo: unknown column 'Nope'", hq.WARN)
+        self.assertMark("ID B-091 is used for different topics (composer, other)", hq.WARN)
+        (self.t / "board.md").write_text("# Board\n\n## Review\n- [B-090] old — line\n")
         self.assertEqual(self.run_cli("doctor"), 1)
-        self.assertIn("missing Desk.md, office/board.md", self.line("work root"))
-        self.assertMark("work root", hq.FAIL)
+        self.assertMark("build/board.md from before 0.5 — hq.py migrate", hq.FAIL)
+        shutil.rmtree(self.root / "office")
+        self.assertEqual(self.run_cli("doctor"), 1)
+        self.assertMark("missing office/", hq.FAIL)
         self.assertEqual(self.run_cli("--root", str(self.proj / "nowhere"), "doctor"), 1)
         self.assertIn("missing", self.line("work root"))
 
@@ -887,15 +749,11 @@ class DoctorTests(GitTestCase):
         self.assertMark("repo api: stack go → my-go:rust", hq.WARN)
         self.assertIn("my-go@<marketplace>", self.line("repo api: stack"))
 
-    def test_legacy_alias_warns_and_resolves(self):
+    def test_retired_stack_name_fails_with_its_replacement(self):
         self.profile_path.write_text(DOCTOR_PROFILE.replace('stack = "nextjs"', 'stack = "nextjs-pnpm"'))
-        self.assertEqual(self.run_cli("doctor"), 0, self.out)
-        self.assertMark("repo web: stack nextjs-pnpm → legacy alias 'nextjs-pnpm'", hq.WARN)
-        self.assertIn('set stack = "nextjs" (loads typescript, react, nextjs)', self.line("legacy alias"))
-        self.assertMark("repo web: stack nextjs-pnpm → stack-react:react", hq.OK)
-        self.run_cli("profile")
-        self.assertIn("stack nextjs-pnpm · skills stack-typescript:typescript, stack-react:react, "
-                      "stack-nextjs:nextjs", self.line("repo web"))
+        self.assertEqual(self.run_cli("doctor"), 1, self.out)
+        self.assertMark("stack 'nextjs-pnpm' no longer exists", hq.FAIL)
+        self.assertIn('set stack = "nextjs" (loads typescript, react, nextjs)', self.line("no longer exists"))
 
     def test_stack_list_checks_each_skill(self):
         self.profile_path.write_text(DOCTOR_PROFILE.replace('stack = "go"', 'stack = ["typescript", "go"]'))

@@ -38,14 +38,16 @@ gates RED for 3f2a9c104 (4 changed files, handoff)
 
 ## `loop.py`
 
-Keeps each topic's step. Graph and meaning: [How the loop works](../explanation/the-loop.md).
+Keeps each topic's step. Graph and meaning: [How the loop works](../explanation/the-loop.md). `start`, `step` and `end` also
+write the topic's [`status.md`](hq-cli.md#where-a-topic-stands): step, flow and the board column of the step. If that is
+not possible, they say so and the step still counts.
 
 | Command | Does |
 |---------|------|
 | `start <ID> [--flow NAME]` | Enters the flow's first step. Flows: `feature` (default), `bugfix`, `fast`, `pr-maintenance`, your own |
 | `step <ID> <node> [--wt DIR …]` | Goes on, if the graph allows it. Leaving a gate step forward needs `--wt` with green gates |
 | `where [<ID>]` | Current step, instruction, next steps; without an ID for all topics |
-| `resume <ID>` | The same, and this session takes the topic over (Stop hook, panel) |
+| `resume <ID>` | The same, and this session takes the topic over (Stop hook, panel). Without local state, e.g. on another computer, it continues from the topic's `status.md` |
 | `end <ID>` | Takes the topic out of the loop |
 | `check` | Validates the graph with your `.agent-hq/loop.toml` |
 | `mermaid <ID> [--write]` | The graph with the current step; `--write` stores it as `loop.md` in the topic folder |
@@ -92,6 +94,7 @@ In `.agent-hq/.state/`, local and ignored by git. Safe to delete when no topic r
 | File | Holds |
 |------|-------|
 | `loop/<ID>.json` | Step, flow, history, session |
+| `sessions/<ID>.json` | Session that changed the topic last, for the warning of `hq.py set` |
 | `gates/<worktree>.json` | Last gate runs, for the panel |
 | `pr/<ID>.json` | PR state, reported events, PID of the watcher |
 | `gate-results.jsonl` | Every gate result, to judge a gate in `report` mode |

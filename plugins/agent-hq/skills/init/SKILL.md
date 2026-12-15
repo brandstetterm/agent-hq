@@ -86,7 +86,9 @@ Also ask for corrections to the repo table only if detection was ambiguous (fold
    there is `/agent-hq:add-gate`.
 2. `.agent-hq/learnings.md` from `${CLAUDE_PLUGIN_ROOT}/templates/learnings.md`.
 3. Work root: `mkdir -p <work_root> && cp -Rn "${CLAUDE_PLUGIN_ROOT}/templates/work/." "<work_root>/"` (`-n` keeps
-   existing files). Then, with `work.git = true`, per the owner's answer to question 4:
+   existing files), then `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py views` (writes `Desk.md`, `board.md`, `resume.md`; it
+   refuses in a work root from before 0.5: show the owner `hq.py migrate --dry-run` and run `hq.py migrate` after their yes).
+   Then, with `work.git = true`, per the owner's answer to question 4:
    - **Own repo** (also the default when the work root is in no git repo): unless
      `git -C <work_root> rev-parse --show-toplevel` already prints the work root itself, first append
      `<work_root relative to the product checkout>/` once to that checkout's
@@ -121,7 +123,7 @@ Also ask for corrections to the repo table only if detection was ambiguous (fold
 ## 4. Verify
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py profile` (bundled TOML reader, works without `tomllib`). An error means
 the profile is broken: fix it before the summary. It prints the resolved stack skills per repo (base first). Then
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py desk` to confirm the work root is usable.
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py views` to confirm the work root is usable.
 
 ## 5. Check stack skills
 A repo's stack skills resolve as: `stack_skill` (one or a list) if set → per stack name, layers expanded base first,

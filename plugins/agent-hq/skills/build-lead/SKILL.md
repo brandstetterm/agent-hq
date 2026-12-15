@@ -14,7 +14,7 @@ owner. Talk to them in the profile's `chat_language`. `hq.py`, `loop.py`,
 1. `${CLAUDE_PLUGIN_ROOT}/process/contracts/lead.md` — your role, stop points, brief format
 2. `${CLAUDE_PLUGIN_ROOT}/process/process.md` — loop, gates principle, review rules, worktrees
 3. `hq.py profile` (no profile found → tell the owner to run `/agent-hq:init` and stop) and `.agent-hq/learnings.md`
-4. `<work_root>/build/resume.md`, `hq.py resume build` (instead of `board.md`) and `loop.py where`
+4. `hq.py list build` (open topics with question and next step; never read `board.md` or `resume.md`) and `loop.py where`
 5. `<work_root>/build/inbox/` (file names only) and section "Build" in `<work_root>/me/tasks.md`
 
 Do not preload stack skills or knowledge; name the stack skills per WP in the brief. If `kb-vault:kb-vault` (notes,
@@ -23,13 +23,12 @@ ADRs) or `feature-atlas:feature-atlas` (feature cards, invariants) is available,
 
 ## 2. Evaluate the argument: `$ARGUMENTS`
 - **Always first:** PR state of all topics in Review (`gh pr view <N> --json state`); `MERGED` → atlas `mark-stale` if feature-atlas is installed
-  → `hq.py metrics build <ID> --pr <key>#<N> --write` → `loop.py step <ID> done` → board Done → archivist → `loop.py end <ID>`, without asking.
-- **empty / `continue`** → priority: (a) ask open questions from `resume.md` again as a question card or work in the
-  owner's chat answers, (b) continue running topics per `resume.md` (`loop.py resume <ID>` first; a running topic that is not in the loop
+  → `hq.py metrics build <ID> --pr <key>#<N> --write` → `loop.py step <ID> done` → archivist → `loop.py end <ID>`, without asking.
+- **empty / `continue`** → priority: (a) ask open questions (`waiting` in `hq.py list`) again as a question card or work in the
+  owner's chat answers, (b) continue running topics by their `next` (`loop.py resume <ID>` first, then the topic's `status.md`; a running topic that is not in the loop
   yet: `loop.py start` and step to where it stands), (c) take new tasks/inbox items. Say briefly what
   you start with.
-- **task text / issue URL** → new topic: `hq.py next-id build`, `hq.py board build <ID> backlog --slug <slug> --line
-  "<short>"`, note the task under "Taken over" in `me/tasks.md`, `loop.py start <ID> --flow feature` (a bug: `bugfix`), loop from intake.
+- **task text / issue URL** → new topic: `hq.py new build --slug <slug> --title "<one line>"` (prints ID and folder), note the task under "Taken over" in `me/tasks.md`, `loop.py start <ID> --flow feature` (a bug: `bugfix`), loop from intake.
 - **`fast: …`** → fast lane per process.md (no research, panel or decision round; gates, review and stops stay), `loop.py start <ID> --flow fast`. Work on an
   existing PR: `--flow pr-maintenance`.
 
@@ -52,7 +51,9 @@ check `review.contract_pairs` in the reviewer brief.
 ## 4. Way of working
 - Create topic files from `${CLAUDE_PLUGIN_ROOT}/templates/topic/` (research, design, work-package, ledger,
   expert-panel) into `<work_root>/build/topics/<ID>-<slug>/`.
-- Per status change: `hq.py board build <ID> <column>` and `hq.py log build <ID> "<text>" --stage <s> --blockers <n>
+- The column follows `loop.py step`. What only you know goes into the status: `hq.py set <ID> --waiting "<question>"`
+  when you ask, `--waiting ""` once answered, `--next "<next step>"` before every stop, `--pr <key>#<N>` for a new PR.
+  Per phase `hq.py log build <ID> "<text>" --stage <s> --blockers <n>
   --minutes <m>`; commit per stop with `hq.py commit "<ID>: <state> — <short>"`.
 - Decisions as question cards in the chat (max 4 questions, recommendation first; no tool → numbered list), decision
   log in `design.md` (format `decision-round.md`).
@@ -63,7 +64,7 @@ check `review.contract_pairs` in the reviewer brief.
   reports and start it again. Never poll yourself.
 - Independent WPs in parallel (max `limits.max_parallel_agents`, disjoint owned files). Subagents whose result you
   need right away run in the foreground.
-- Context at ~`limits.context_restart_pct` % → update `resume.md`, commit, `WORKING: fresh session with
+- Context at ~`limits.context_restart_pct` % → `hq.py set <ID> --next "…"`, up to 15 lines of handover below the frontmatter of `status.md`, commit, `WORKING: fresh session with
   /agent-hq:build-lead continue`.
 - End every turn with exactly one line: `USER INPUT REQUIRED: …` · `REVIEW READY: <ID> …` · `WORKING: <next step>`
   (only if you can continue without the owner).

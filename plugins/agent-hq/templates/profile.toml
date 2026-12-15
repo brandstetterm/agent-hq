@@ -80,7 +80,7 @@ read_only_roles = ["researcher", "reviewer", "expert", "pr-reviewer", "governanc
 
 [limits]
 max_parallel_agents = 4
-context_restart_pct = 60         # lead restarts from resume.md at about this context use
+context_restart_pct = 60         # lead restarts in a fresh session at about this context use
 
 [external_effects]               # actions that always need the owner's explicit yes
 ask = ["gh pr comment", "gh pr review", "gh issue create", "gh issue comment", "gh api -X POST", "gh api --method POST"]

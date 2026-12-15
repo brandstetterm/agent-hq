@@ -238,10 +238,6 @@ class ScopeTests(GuardTestCase):
         self.assertIsNotNone(self.ev("pnpm --dir web exec vitest run", cwd=str(self.dir)))
         self.assertIsNone(self.ev("cd api && pnpm test", cwd=str(self.dir)))
 
-    def test_legacy_stack_name(self):
-        self.profile.write_text(PROFILE.replace('stack = ["nextjs"]', 'stack = "nextjs-pnpm"'))
-        self.assertIsNotNone(self.ev("pnpm test"))
-
     def test_profile_beats_lockfile(self):
         (self.dir / "api" / "package-lock.json").write_text("")
         self.assertIsNone(self.ev("npm test", cwd=str(self.dir / "api")))

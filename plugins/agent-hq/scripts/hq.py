@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """hq.py — bookkeeping for the agent-hq build and office teams.
 
-Leads, members and the archivist update the work files (board, timelogs, desk) through this script instead of
-reading and editing large Markdown files by hand. Python ≥ 3.9 stdlib only; `metrics` additionally calls the
+Leads, members and the archivist keep the state of the topics (status, timelog, metrics) through this script instead
+of reading and editing Markdown files by hand. Python ≥ 3.9 stdlib only; `metrics` additionally calls the
 `gh` CLI (read-only), `commit` and `idcheck` call `git`.
 
 Global options
@@ -11,33 +11,36 @@ Global options
   --root PATH      work root override (default: [work] root of the profile). With --root and no profile,
                    built-in defaults are used (ID prefixes B/O, no repos).
 
-Commands
-  board   <team> <ID> <column> [--line TEXT] [--slug SLUG]
-          Moves the line `- [<ID>] …` in <team>/board.md to <column> (inserted under the heading, newest
-          first; a line already in that column is updated in place). Creates it when missing (then --line is
-          required; --slug is prepended to it). Removes duplicates of the same ID. If the ID appears with
-          different slugs, pass --slug to pick one.
+Topics (source: <team>/topics/<ID>-<slug>/status.md; board.md, resume.md and Desk.md are generated from it)
+  new     <team> --slug SLUG --title TEXT [--column C] [--waiting TEXT] [--next TEXT] [--pr KEY#N …]
+          New topic with the next free ID: folder plus status.md. Prints the ID and the folder. Safe in parallel.
+  set     <ID> [--column C] [--title TEXT] [--waiting TEXT] [--next TEXT] [--pr KEY#N …]
+          Changes the named fields. --waiting is the open question to the owner and puts the topic on the Desk;
+          --waiting "" clears it. --pr adds a PR. In the build loop `loop.py step` sets the column.
           Columns: Backlog, Research, Decision, Design, Ready, In Progress, Review, Done (case-insensitive
-          prefix match). Refreshes Desk.md afterwards.
-  next-id <team>
-          Prints the next free topic ID of the team (e.g. B-014), scanning board, topics, inbox and archive.
+          prefix match).
+  list    [<team>] [--all | --waiting | --done [N] | --follow-ups] [--width N]
+          Open topics by column with question, next step and PRs. --all adds Backlog, --waiting shows only what
+          waits on the owner, --done the last N (20) finished topics, --follow-ups the open boxes in the archive.
+  close   <ID> RESULT
+          After the archive note is written: puts date, result, elapsed time, agent time and PRs into the
+          frontmatter of archive/<ID>-*.md and the topic into column Done.
+  views   Rewrites board.md, resume.md and Desk.md (every change does this by itself).
+  migrate [--dry-run]
+          Once, for a work root from before 0.5: one status.md per open board line. Deletes nothing.
+  Until 0.6.0 the older commands still work on the status files: board, next-id, resume, summary, desk.
+
+More commands
   log     <team> <ID> TEXT [--stage S] [--blockers N] [--minutes M] [--sid UUID]
           Appends `- YYYY-MM-DD HH:MM <ID> [stage=<s> blockers=<n> min=<m>] TEXT` to
-          <team>/topics/<ID>-*/timelog.md (else to <team>/timelog.md). Tags are only written when given.
+          <team>/topics/<ID>-*/timelog.md; for an archived topic to the section "## Log" of its archive note.
+          Tags are only written when given.
           Stages: gates, reviewer, panel, ui-verifier, bot, owner, post-merge.
-  summary <team> <ID> PHASE RESULT
-          Appends a row to the balance table in <team>/timelog.md:
-          | Date | ID | Phase | Result |  — the result gets "(elapsed …, agent …)" appended, computed from the
-          first logged timestamp and the sum of `min=` tags.
-  resume  <team>
-          Prints the open items (all columns except Backlog and Done), truncated.
-  desk
-          Rewrites Desk.md (what waits on the owner: columns Decision and Review of all teams).
   metrics <team> <ID> [--pr KEY#N | owner/repo#N] [--write]
           Metrics block: blockers and rounds per stage (from the log tags only), agent time, PR created →
           merged, prod vs. test lines, change-failure signal (fix/revert PRs touching the same prod files
-          within 14 days after merge). KEY resolves via [[repos]] key. Without --pr the PR URL on the board
-          line is used. --write stores it in topics/<ID>-*/metrics.md or as section "## Metrics" in
+          within 14 days after merge). KEY resolves via [[repos]] key. Without --pr the last PR of the
+          topic is used. --write stores it in topics/<ID>-*/metrics.md or as section "## Metrics" in
           archive/<ID>-*.md.
   commit  <message> [paths...]
           Commits work-root changes if [work] git is true and the work root is inside a git repo. Stages only
@@ -48,13 +51,13 @@ Commands
           Scans added lines of `git diff <base>...HEAD` and the messages of `git log <base>..HEAD` with the
           profile's leak pattern (topic IDs, WP numbers, ledger / review-round wording). Exit 1 on hits.
   profile [--json]
-          Prints the resolved profile, incl. the resolved stack skills per repo (base first, layers and legacy
-          aliases expanded) and, for a repo path inside a checkout, "subproject <subdir> of <git top-level>".
+          Prints the resolved profile, incl. the resolved stack skills per repo (base first, layers
+          expanded) and, for a repo path inside a checkout, "subproject <subdir> of <git top-level>".
           --json adds repos[].stack_skills (list, base first), stacks (expanded names), git_root and git_subdir;
           repos[].stack_skill is the top layer only (kept for 0.2 callers).
   doctor
-          Checks the setup, one line each (✓ ok, ! warning, ✗ error): profile, work root, per repo (path, git,
-          base branch, each stack skill, legacy stack aliases, gates), own loop graph, gh CLI + auth, git user, worktree dir ignored.
+          Checks the setup, one line each (✓ ok, ! warning, ✗ error): profile, work root and topics, per repo (path, git,
+          base branch, each stack skill, gates), own loop graph, gh CLI + auth, git user, worktree dir ignored.
           Exit 1 if any ✗.
           A repo path may be a subproject folder inside a git checkout (✓ "subproject of <top>", base branch
           checked there); only a path outside any git work tree is ✗.
@@ -73,6 +76,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -81,8 +85,9 @@ P = importlib.util.module_from_spec(_spec)
 sys.modules.setdefault("agent_hq_profile", P)
 _spec.loader.exec_module(P)  # type: ignore[union-attr]
 
-COLUMNS = ["Backlog", "Research", "Decision", "Design", "Ready", "In Progress", "Review", "Done"]
-CLOSED_COLUMNS = {"Backlog", "Done"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import topics as T  # noqa: E402
+
 TEAMS = P.TEAMS
 ANY_ID = r"[A-Z][A-Z0-9]*-\d{3,}"
 TS_LINE_RE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) (" + ANY_ID + r")\b\s*(?:\[([^\]]*)\])?\s*(.*)$")
@@ -153,215 +158,192 @@ def now() -> dt.datetime:
     return dt.datetime.now()
 
 
-# ---------------------------------------------------------------- board
+# ---------------------------------------------------------------- topics
 
-def resolve_column(name: str) -> str:
-    key = re.sub(r"[\s_-]+", " ", name.strip().lower())
-    for col in COLUMNS:
-        if col.lower() == key:
-            return col
-    hits = [c for c in COLUMNS if c.lower().startswith(key)] if key else []
-    if len(hits) == 1:
-        return hits[0]
-    raise HQError(f"unknown column '{name}' (one of: {', '.join(COLUMNS)})")
+def team_of(ctx: Ctx, tid: str) -> str:
+    for team in TEAMS:
+        if re.fullmatch(ctx.profile.id_pattern(team), tid):
+            return team
+    raise HQError(f"'{tid}' is not a topic ID (expected {' or '.join(p + '-NNN' for p in ctx.profile.id_prefixes().values())})")
 
 
-def heading_column(heading: str) -> str:
-    """Canonical column of a board heading; `Review (Alex)` counts as Review. Unknown headings stay as they are."""
-    h = heading.strip().lower()
-    for col in COLUMNS:
-        c = col.lower()
-        if h == c or h.startswith(c + " ") or h.startswith(c + "("):
-            return col
-    return heading.strip()
-
-
-def item_id(line: str) -> Optional[str]:
-    m = re.match(r"^- \[(" + ANY_ID + r")\]", line)
-    return m.group(1) if m else None
-
-
-def item_slug(line: str) -> Optional[str]:
-    m = re.match(r"^- \[" + ANY_ID + r"\]\s+([^\s·—]+)", line)
-    return m.group(1) if m else None
-
-
-def parse_board(text: str) -> dict[str, list[str]]:
-    """{column: [item lines]} in file order (unknown headings kept too)."""
-    cols: dict[str, list[str]] = {}
-    current = None
-    for line in text.splitlines():
-        h = re.match(r"^## (.+?)\s*$", line)
-        if h:
-            current = heading_column(h.group(1))
-            cols.setdefault(current, [])
-        elif current and item_id(line):
-            cols[current].append(line)
-    return cols
-
-
-def normalize_item(tid: str, text: str, slug: Optional[str] = None) -> str:
-    """`- [<ID>] <slug> — <text>`; the slug is prepended when given and the text does not start with it."""
-    text = text.strip()
-    if text.startswith("- "):
-        text = text[2:]
-    if text.startswith(f"[{tid}]"):
-        text = text[len(tid) + 2:].strip()
-    if slug and not re.match(re.escape(slug) + r"(?=$|[\s·—])", text):
-        text = f"{slug} — {text}" if text else slug
-    return f"- [{tid}] {text}"
-
-
-def move_item(text: str, tid: str, column: str, new_line: Optional[str] = None,
-              slug: Optional[str] = None) -> tuple[str, list[str]]:
-    """Move/create the item; returns (new_text, notes)."""
-    column = resolve_column(column)
-    lines = text.splitlines()
-    heading_idx: dict[str, int] = {}
-    current = None
-    owner = []  # column per line
-    for i, line in enumerate(lines):
-        h = re.match(r"^## (.+?)\s*$", line)
-        if h:
-            current = heading_column(h.group(1))
-            heading_idx.setdefault(current, i)
-        owner.append(current)
-    if column not in heading_idx:
-        raise HQError(f"board has no heading '## {column}'")
-
-    matches = [i for i, l in enumerate(lines) if item_id(l) == tid]
-    if slug:
-        matches = [i for i in matches if item_slug(lines[i]) == slug]
-    slugs = {item_slug(lines[i]) for i in matches}
-    if len(slugs) > 1:
-        detail = "; ".join(f"{owner[i]}: {item_slug(lines[i])}" for i in matches)
-        raise HQError(f"{tid} has different slugs ({detail}) — pass --slug")
-
-    notes = []
-    in_target = [i for i in matches if owner[i] == column]
-    if new_line is not None:
-        final = normalize_item(tid, new_line, slug)
-    elif matches:
-        final = lines[(in_target or matches)[0]]
-    else:
-        raise HQError(f"{tid} is not on the board — pass --line to create it")
-    if len(matches) > 1:
-        notes.append(f"removed {len(matches) - 1} duplicate(s) of {tid}")
-    if not matches:
-        notes.append(f"created {tid}")
-
-    anchor = in_target[0] if in_target else None
-    drop = set(matches)
-    out = []
-    for i, line in enumerate(lines):
-        if i == anchor:
-            out.append(final)
-            continue
-        if i in drop:
-            continue
-        out.append(line)
-        if anchor is None and i == heading_idx[column]:
-            out.append(final)
-    notes.append(f"{tid} -> {column}")
-    return "\n".join(out) + ("\n" if text.endswith("\n") else ""), notes
-
-
-def cmd_board(ctx: Ctx, a) -> None:
-    check_id(ctx, a.team, a.id)
-    path = team_dir(ctx, a.team) / "board.md"
-    if not path.exists():
-        raise HQError(f"{path} missing")
-    text, notes = move_item(path.read_text(encoding="utf-8"), a.id, a.column, a.line, a.slug)
-    path.write_text(text, encoding="utf-8")
-    write_desk(ctx)
-    print("; ".join(notes))
-
-
-def open_items(text: str, width: int = 140) -> list[str]:
-    out = []
-    for col, items in parse_board(text).items():
-        if col in CLOSED_COLUMNS or not items:
-            continue
-        out.append(f"{col}:")
-        for it in items:
-            s = it[2:]
-            out.append("  " + (s if len(s) <= width else s[: width - 1] + "…"))
+def status_fields(ctx: Ctx, a) -> dict:
+    """Fields of status.md from the options that were given."""
+    out = {k: getattr(a, k) for k in ("title", "waiting", "next") if getattr(a, k) is not None}
+    if a.column is not None:
+        out["column"] = T.resolve_column(a.column)
+    for pr in a.pr or []:
+        parse_pr(pr, ctx.profile)
     return out
 
 
-def cmd_resume(ctx: Ctx, a) -> None:
-    path = team_dir(ctx, a.team) / "board.md"
-    lines = open_items(path.read_text(encoding="utf-8"), a.width) if path.exists() else []
+def change(ctx: Ctx, topic, **fields) -> None:
+    """Write fields, refresh the views, warn when another session is at the same topic."""
+    T.require_migrated(ctx.root)
+    warning = T.claim(ctx.profile, topic.id)
+    T.save(topic, **fields)
+    T.write_views(ctx.root, ctx.profile)
+    if warning:
+        print(f"! {warning}", file=sys.stderr)
+
+
+def cmd_new(ctx: Ctx, a) -> None:
+    team_dir(ctx, a.team)
+    T.require_migrated(ctx.root)
+    fields = status_fields(ctx, a)
+    topic = T.create(ctx.root, a.team, ctx.profile.id_prefix(a.team), a.slug, **fields, prs=a.pr or [])
+    T.claim(ctx.profile, topic.id)
+    T.write_views(ctx.root, ctx.profile)
+    print(f"{topic.id} -> {topic.folder}")
+
+
+def cmd_set(ctx: Ctx, a) -> None:
+    team_of(ctx, a.id)
+    topic = T.find(ctx.root, a.id)
+    fields = status_fields(ctx, a)
+    if a.pr:
+        fields["prs"] = list(dict.fromkeys([*topic.prs, *a.pr]))
+    if not fields:
+        raise HQError("nothing to set (--column, --title, --waiting, --next, --pr)")
+    change(ctx, topic, **fields)
+    print(f"{a.id}: " + ", ".join(f"{k} = {', '.join(v) if isinstance(v, list) else v or '(empty)'}" for k, v in fields.items()))
+
+
+def cut(text: str, width: int) -> str:
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def open_lines(ctx: Ctx, topics: list, width: int, columns: list) -> list[str]:
+    out = []
+    for col in columns:
+        rows = [t for t in topics if not t.error and t.column == col]
+        if rows:
+            out.append(f"{col}:")
+        for t in rows:
+            out.append("  " + cut(T.headline(t) + (f" · {', '.join(t.prs)}" if t.prs else ""), width))
+            out += [f"    {label}: {cut(t.text(key), width)}" for key, label in (("waiting", "waiting"), ("next", "next")) if t.text(key)]
+    return out
+
+
+def cmd_list(ctx: Ctx, a) -> None:
+    teams = [a.team] if a.team else list(TEAMS)
+    for team in teams:
+        team_dir(ctx, team)
+    if T.unmigrated(ctx.root):
+        T.require_migrated(ctx.root)
+    topics = T.load(ctx.root, a.team)
+    for t in topics:
+        if t.error:
+            print(f"! {t.folder.name}: {t.error}", file=sys.stderr)
+    if a.follow_ups:
+        rows = [cut(f"[{tid}] {text}", a.width) for team in teams for tid, text, _ in T.follow_ups(ctx.root, team)]
+        print("\n".join(rows) if rows else "(no open follow-ups)")
+        return
+    if a.done is not None:
+        rows = [d for team in teams for d in T.finished(ctx.root, team, topics)]
+        rows.sort(key=lambda d: (d.closed, T.number(d.id)), reverse=True)
+        for d in rows[: a.done]:
+            print(cut(f"{d.closed or '—':<10} [{d.id}] {d.slug}" + (f" — {d.result}" if d.result else "")
+                      + (f" ({d.facts})" if d.facts else ""), a.width))
+        if len(rows) > a.done:
+            print(f"{len(rows) - a.done} more: --done {len(rows)}")
+        elif not rows:
+            print("(nothing finished yet)")
+        return
+    if a.waiting:
+        topics = [t for t in topics if t.is_open and (t.text("waiting") or t.column in ("Decision", "Review"))]
+    lines = open_lines(ctx, topics, a.width, T.COLUMNS[:-1] if a.all else T.COLUMNS[1:-1])
     print("\n".join(lines) if lines else "(no open topics)")
+    if not a.waiting:
+        backlog = sum(not t.error and t.column == "Backlog" for t in topics)
+        ends = sum(len(T.follow_ups(ctx.root, team)) for team in teams)
+        more = [f"{backlog} in the backlog (--all)"] * bool(backlog and not a.all) + [f"{ends} open follow-ups (--follow-ups)"] * bool(ends)
+        if more:
+            print("Also: " + " · ".join(more))
 
 
-def next_id(ctx: Ctx, team: str) -> str:
-    tdir = team_dir(ctx, team)
-    prefix = ctx.profile.id_prefix(team)
-    pat = re.compile(r"\b" + re.escape(prefix) + r"-(\d{3,})\b")
-    nums = [0]
-    for sub in ("topics", "archive", "inbox"):
-        d = tdir / sub
-        if d.is_dir():
-            nums += [int(m.group(1)) for p in d.iterdir() for m in [pat.match(p.name)] if m]
-    for f in ("board.md", "timelog.md"):
-        fp = tdir / f
-        if fp.exists():
-            nums += [int(m.group(1)) for m in pat.finditer(fp.read_text(encoding="utf-8"))]
-    return f"{prefix}-{max(nums) + 1:03d}"
+def cmd_close(ctx: Ctx, a) -> None:
+    team = team_of(ctx, a.id)
+    T.require_migrated(ctx.root)
+    have = any((ctx.root / team / "topics").glob(f"{a.id}-*"))
+    topic = T.find(ctx.root, a.id) if have else None
+    note = ctx.root / team / "archive" / f"{topic.folder.name}.md" if topic else T.archive_note(ctx.root, a.id)
+    if note is None or not note.is_file():
+        raise HQError(f"no archive note {team}/archive/{topic.folder.name if topic else a.id + '-*'}.md: write it first, "
+                      "close adds the balance to it")
+    meta, _ = T.read_meta(note)
+    entries, _ = topic_entries(team_dir(ctx, team), a.id)
+    fields = {"id": a.id, "title": topic.text("title") if topic else meta.get("title", ""),
+              "closed": now().strftime("%Y-%m-%d"), "result": a.result, **balance(entries, now())}
+    if topic and topic.prs:
+        fields["prs"] = topic.prs
+    T.write_text(note, T.merge_meta(note.read_text(encoding="utf-8"), {k: v for k, v in fields.items() if v}))
+    if topic:
+        T.save(topic, column="Done", waiting="", next="")
+    T.write_views(ctx.root, ctx.profile)
+    print(f"{a.id} closed: {a.result}" + "".join(f" · {k} {fields[k]}" for k in ("elapsed", "agent") if k in fields))
+
+
+def cmd_views(ctx: Ctx, a) -> None:
+    if not ctx.root.is_dir():
+        raise HQError(f"work root missing: {ctx.root}")
+    print("\n".join(f"-> {p}" for p in T.write_views(ctx.root, ctx.profile)))
+
+
+def cmd_migrate(ctx: Ctx, a) -> None:
+    if not ctx.root.is_dir():
+        raise HQError(f"work root missing: {ctx.root}")
+    import migrate
+    print("\n".join(migrate.run(ctx.root, ctx.profile, a.dry_run)))
+
+
+# ---------------------------------------------------------------- commands from before 0.5 (until 0.6.0)
+
+def older(instead: str) -> None:
+    print(f"! older command, removed in 0.6.0. Now: {instead}", file=sys.stderr)
+
+
+def cmd_board(ctx: Ctx, a) -> None:
+    older("hq.py set <ID> --column … (a new topic: hq.py new)")
+    check_id(ctx, a.team, a.id)
+    T.require_migrated(ctx.root)
+    import migrate
+    column = T.resolve_column(a.column)
+    slug, title, prs = migrate.fields_of(ctx.profile, re.sub(r"^(- )?(\[[^\]]*\]\s*)?", "", a.line)) if a.line else ("", "", [])
+    if a.slug and slug != a.slug:
+        slug, title = a.slug, " ".join(x for x in (slug, title) if x) if slug else title
+    try:
+        topic = T.find(ctx.root, a.id)
+    except T.TopicError:
+        if not (slug or title) or T.archive_note(ctx.root, a.id):
+            raise
+        folder = team_dir(ctx, a.team) / "topics" / f"{a.id}-{slug or migrate.slugify(title)}"
+        folder.mkdir(parents=True)
+        topic = T.Topic(a.team, folder)
+    fields = {"column": column, **({"title": title} if title else {}), **({"prs": list(dict.fromkeys([*topic.prs, *prs]))} if prs else {})}
+    change(ctx, topic, **fields)
+    print(f"{a.id} -> {column}")
 
 
 def cmd_next_id(ctx: Ctx, a) -> None:
-    print(next_id(ctx, a.team))
+    older("hq.py new <team> --slug … --title … (reserves the ID)")
+    team_dir(ctx, a.team)
+    prefix = ctx.profile.id_prefix(a.team)
+    print(f"{prefix}-{max(T.used_numbers(ctx.root, a.team, prefix), default=0) + 1:03d}")
 
 
-# ---------------------------------------------------------------- desk
-
-DESK_COLUMNS = {"Decision": "Decision needed", "Review": "Review / approval"}
-DESK_DOCS = ("decision-round.md", "design.md", "draft.md", "research.md", "brief.md")
-
-
-def topic_link(root: Path, team: str, line: str) -> str:
-    """Markdown link to the topic's main note, else empty."""
-    tid, slug = item_id(line), item_slug(line)
-    td = root / team / "topics" / f"{tid}-{slug}"
-    for doc in DESK_DOCS:
-        if (td / doc).exists():
-            target = f"{team}/topics/{td.name}/{doc}"
-            return f" · [{doc[:-3]}]({target})"
-    return ""
+def cmd_resume(ctx: Ctx, a) -> None:
+    older(f"hq.py list {a.team}")
+    a.all = a.waiting = a.follow_ups = False
+    a.done = None
+    cmd_list(ctx, a)
 
 
-def desk_text(root: Path, owner: str, stamp: str) -> str:
-    head = ["---", "type: work-desk", "generated: hq.py desk", "---", "", "# Desk", "",
-            f"Waiting on {owner}, generated from the boards ({stamp}). Do not edit by hand.", ""]
-    out = list(head)
-    total = 0
-    for col, label in DESK_COLUMNS.items():
-        rows = []
-        for team in TEAMS:
-            board = root / team / "board.md"
-            if not board.exists():
-                continue
-            for it in parse_board(board.read_text(encoding="utf-8")).get(col, []):
-                rows.append(f"- **{team}** {it[2:]}{topic_link(root, team, it)}")
-        total += len(rows)
-        out += [f"## {label} ({len(rows)})", ""] + (rows or ["- nothing"]) + [""]
-    if total == 0:
-        out = head + ["Nothing open."]
-    return "\n".join(out).rstrip("\n") + "\n"
-
-
-def write_desk(ctx: Ctx) -> Path:
-    path = ctx.root / "Desk.md"
-    path.write_text(desk_text(ctx.root, ctx.profile.owner, now().strftime("%Y-%m-%d %H:%M")), encoding="utf-8")
-    return path
-
-
-def cmd_desk(ctx: Ctx, a) -> None:
-    if not ctx.root.is_dir():
-        raise HQError(f"work root missing: {ctx.root}")
-    print(f"-> {write_desk(ctx)}")
+def cmd_summary(ctx: Ctx, a) -> None:
+    older("hq.py close <ID> RESULT")
+    check_id(ctx, a.team, a.id)
+    a.result = f"{a.phase}: {a.result}"
+    cmd_close(ctx, a)
 
 
 # ---------------------------------------------------------------- timelog
@@ -411,7 +393,11 @@ def cmd_log(ctx: Ctx, a) -> None:
         target = td / "timelog.md"
         append_line(target, line, header=f"# Timelog — {td.name}\n\n")
     else:
-        target = tdir / "timelog.md"
+        target = archive_file(tdir, a.id)
+        if target is None:
+            raise HQError(f"neither topics/{a.id}-* nor archive/{a.id}-*.md exists")
+        if "\n## Log\n" not in target.read_text(encoding="utf-8"):
+            append_line(target, "\n## Log")
         append_line(target, line)
     print(f"-> {target}")
 
@@ -449,9 +435,11 @@ def parse_entry(line: str) -> Optional[Entry]:
 
 
 def topic_entries(tdir: Path, tid: str) -> tuple[list[Entry], Path]:
-    """Timelog entries of a topic: topic timelog first, else team timelog."""
+    """Timelog entries of a topic: its own timelog, else the archive note, else the team timelog from before 0.5."""
     td = topic_dir(tdir, tid)
-    src = td / "timelog.md" if td and (td / "timelog.md").exists() else tdir / "timelog.md"
+    src = td / "timelog.md" if td else archive_file(tdir, tid)
+    if not td and (src is None or not any(map(parse_entry, src.read_text(encoding="utf-8").splitlines()))):
+        src = tdir / "timelog.md"
     out = []
     if src.exists():
         for line in src.read_text(encoding="utf-8").splitlines():
@@ -474,32 +462,14 @@ def fmt_minutes(mins: Optional[float]) -> str:
     return f"{h}h {m}m" if h else f"{m}m"
 
 
-def summary_row(tid: str, phase: str, result: str, entries: list[Entry], end: dt.datetime) -> str:
-    """Balance row `| Date | ID | Phase | Result |`; elapsed time and agent minutes are appended to the result."""
-    facts = []
+def balance(entries: list[Entry], end: dt.datetime) -> dict[str, str]:
+    """Elapsed time since the first log line and the sum of the agent minutes, for the archive note."""
+    out = {}
     if entries:
         start = min(e.when for e in entries)
-        facts.append(f"elapsed {fmt_minutes((end - start).total_seconds() / 60)} since {start:%Y-%m-%d %H:%M}")
+        out = {"started": start.strftime("%Y-%m-%d %H:%M"), "elapsed": fmt_minutes((end - start).total_seconds() / 60)}
     mins = agent_minutes(entries)
-    if mins is not None:
-        facts.append(f"agent {fmt_minutes(mins)}")
-    text = result + (f" ({', '.join(facts)})" if facts else "")
-    cells = [end.strftime("%Y-%m-%d"), tid, phase, text]
-    return "| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |"
-
-
-SUMMARY_HEADER = "| Date | ID | Phase | Result |\n|---|---|---|---|\n"
-
-
-def cmd_summary(ctx: Ctx, a) -> None:
-    check_id(ctx, a.team, a.id)
-    tdir = team_dir(ctx, a.team)
-    entries, _ = topic_entries(tdir, a.id)
-    row = summary_row(a.id, a.phase, a.result, entries, now())
-    tl = tdir / "timelog.md"
-    has_header = tl.exists() and "| Date | ID | Phase | Result |" in tl.read_text(encoding="utf-8")
-    append_line(tl, row if has_header else SUMMARY_HEADER + row, header=f"# Timelog — {a.team}\n\n")
-    print(row)
+    return {**out, "agent": fmt_minutes(mins)} if mins is not None else out
 
 
 # ---------------------------------------------------------------- metrics: tags
@@ -512,18 +482,6 @@ def stage_stats(entries: list[Entry]) -> dict[str, dict[str, int]]:
             stats[e.stage]["rounds"] += 1
             stats[e.stage]["blockers"] += e.blockers
     return stats
-
-
-def balance_rows(timelog_text: str, tid: str) -> list[str]:
-    """`Phase: Result` of the topic's rows in the `| Date | ID | Phase | Result |` table."""
-    out = []
-    for line in timelog_text.splitlines():
-        if not line.startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 4 and cells[1] == tid:
-            out.append(f"{cells[2]}: {cells[3]}")
-    return out
 
 
 # ---------------------------------------------------------------- metrics: GitHub (read-only)
@@ -546,12 +504,14 @@ def parse_pr(spec: str, profile) -> tuple[str, int]:
     return repo, nr
 
 
-def pr_from_board(text: str, tid: str) -> Optional[str]:
-    for line in text.splitlines():
-        if item_id(line) == tid:
-            m = re.search(r"github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)", line)
-            if m:
-                return f"{m.group(1)}#{m.group(2)}"
+def last_pr(ctx: Ctx, team: str, tid: str) -> Optional[str]:
+    """The newest PR in the topic's status.md or archive note."""
+    td, arch = topic_dir(team_dir(ctx, team), tid), archive_file(team_dir(ctx, team), tid)
+    for path in (td / T.STATUS if td else None, arch):
+        if path and path.is_file():
+            prs = T.as_list(T.read_meta(path)[0].get("prs"))
+            if prs:
+                return prs[-1]
     return None
 
 
@@ -669,22 +629,16 @@ def build_metrics(ctx: Ctx, team: str, tid: str, pr_spec: Optional[str]) -> str:
     review_rounds = sum(stats[s]["rounds"] for s in REVIEW_STAGES)
     out += ["", f"- Blockers total: {total_b} · review rounds ({'+'.join(REVIEW_STAGES)}): {review_rounds}"]
     out.append(f"- Agent time from `min=` tags: {fmt_minutes(agent_minutes(entries))}")
-    tl = tdir / "timelog.md"
-    bal = balance_rows(tl.read_text(encoding="utf-8"), tid) if tl.exists() else []
-    if bal:
-        out.append("- Balance table: " + " · ".join(bal))
     if entries:
         out.append(f"- First/last entry: {entries[0].when:%Y-%m-%d %H:%M} -> {entries[-1].when:%Y-%m-%d %H:%M}")
-    if not pr_spec:
-        board = tdir / "board.md"
-        pr_spec = pr_from_board(board.read_text(encoding="utf-8"), tid) if board.exists() else None
+    pr_spec = pr_spec or last_pr(ctx, team, tid)
     if pr_spec:
         try:
             out += pr_metrics(pr_spec, ctx.profile)
         except HQError as e:
             out.append(f"- PR metrics unavailable: {e}")
     else:
-        out.append("- PR: none given or found on the board (`--pr KEY#N`)")
+        out.append("- PR: none given and none in the topic (`--pr KEY#N`)")
     return "\n".join(out) + "\n"
 
 
@@ -728,6 +682,17 @@ def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProces
     return res
 
 
+def git_write(cwd: Path, *args: str) -> None:
+    """A git command that needs the index: tried again for a few seconds while another session holds the lock."""
+    for wait in (0.2, 0.5, 1, 2, 4, 0):
+        res = git(cwd, *args, check=False)
+        if res.returncode == 0:
+            return
+        if "index.lock" not in res.stderr and "cannot lock ref" not in res.stderr or not wait:
+            raise HQError(f"git {' '.join(args[:2])}: {res.stderr.strip()[:300]}")
+        time.sleep(wait)
+
+
 # ---------------------------------------------------------------- commit
 
 def changed_paths(top: Path, root: Path) -> list[str]:
@@ -759,8 +724,30 @@ def commit_work(ctx: Ctx, message: str, paths: list[str]) -> str:
     if res.returncode != 0:
         return f"skipped: {root} is not inside a git repository"
     top = Path(res.stdout.strip()).resolve()
+    views = tracked_views(top, root)
+    if views:  # a commit takes a file out of git only when it is gone from disk; they are written again below
+        for v in views:
+            (top / v).unlink(missing_ok=True)
+    try:
+        return commit_paths(ctx, top, message, paths, views)
+    finally:
+        if views:
+            T.write_views(root, ctx.profile)
+
+
+def tracked_views(top: Path, root: Path) -> list[str]:
+    """Generated views that git still tracks from before 0.5 (repo-relative)."""
+    files = [root / v for v in T.VIEWS]
+    if T.unmigrated(root) or not all(T.is_view(f) for f in files if f.is_file()):
+        return []
+    res = git(top, "ls-files", "-z", "--", *map(str, files))
+    return [p for p in res.stdout.split("\0") if p]
+
+
+def commit_paths(ctx: Ctx, top: Path, message: str, paths: list[str], views: list[str]) -> str:
+    root = ctx.root
     if paths:
-        rels = []
+        rels = list(views)
         for p in paths:
             q = Path(p).expanduser()
             q = q if q.is_absolute() else root / q
@@ -777,8 +764,8 @@ def commit_work(ctx: Ctx, message: str, paths: list[str]) -> str:
         targets = changed_paths(top, root)
     if not targets:
         return "nothing to commit"
-    git(top, "add", "--all", "--", *targets)
-    git(top, "commit", "--quiet", "-m", message, "--only", "--", *targets)
+    git_write(top, "add", "--all", "--", *targets)
+    git_write(top, "commit", "--quiet", "-m", message, "--only", "--", *targets)
     sha = git(top, "rev-parse", "--short", "HEAD").stdout.strip()
     return f"committed {len(targets)} file(s) as {sha}"
 
@@ -991,15 +978,15 @@ def check_stack_skill(prof, repo: dict, entry: dict) -> tuple[str, str]:
 
 
 def check_stack_skills(prof, repo: dict) -> list[tuple[str, str]]:
-    """Doctor lines for a repo's stacks: legacy-alias warnings, then one line per resolved skill (base first)."""
+    """Doctor lines for a repo's stacks: names that are gone, else one line per resolved skill (base first)."""
     res = P.resolve_stack_skills(repo)
-    out = []
-    for alias, new in res["legacy"].items():
-        out.append((WARN, f"legacy alias '{alias}' (removed in {P.LEGACY_REMOVED_IN}) — set stack = \"{new}\""
-                          f" (loads {', '.join(P.expand_stacks([new]))})"))
+    gone = [(n, P.RETIRED_STACKS[n]) for n in P.stack_names(repo) if n in P.RETIRED_STACKS]
+    if gone and res["kind"] != "explicit":
+        return [(FAIL, f"stack '{n}' no longer exists — set stack = \"{new}\" (loads {', '.join(P.expand_stacks([new]))})")
+                for n, new in gone]
     if res["kind"] == "none":
-        return out + [(WARN, "no stack skill — gates must be in .agent-hq/learnings.md")]
-    return out + [check_stack_skill(prof, repo, e) for e in res["entries"]]
+        return [(WARN, "no stack skill — gates must be in .agent-hq/learnings.md")]
+    return [check_stack_skill(prof, repo, e) for e in res["entries"]]
 
 
 def doctor_repo(doc: Doctor, prof, repo: dict) -> None:
@@ -1094,6 +1081,37 @@ def doctor_work_git(doc: Doctor, prof, root: Path) -> None:
         doc.add(OK, f"work root {root} is tracked in the git repository {top}")
 
 
+def doctor_topics(doc: Doctor, prof, root: Path) -> None:
+    """The team folders, the status files and the views made from them."""
+    missing = [t for t in TEAMS if not (root / t).is_dir()]
+    if missing:
+        doc.add(FAIL, f"work root {root}: missing {', '.join(m + '/' for m in missing)} — run /agent-hq:init")
+        return
+    old = T.unmigrated(root)
+    if old:
+        doc.add(FAIL, f"work root {root}: {', '.join(os.path.relpath(p, root) for p in old)} from before 0.5 — "
+                      "hq.py migrate --dry-run, then hq.py migrate")
+        return
+    doc.add(OK, f"work root {root}")
+    topics = T.load(root)
+    for t in topics:
+        if t.error:
+            doc.add(WARN, f"topic {t.folder.name}: {t.error} — hq.py set {t.id} --column <column>, or correct the file")
+    seen: dict[str, list[str]] = {}
+    for team in TEAMS:
+        for sub in ("topics", "archive"):
+            for p in sorted((root / team / sub).glob("*.md" if sub == "archive" else "*")):
+                m = T.NAME_RE.match(p.stem if sub == "archive" else p.name)
+                if m and (sub == "archive" or p.is_dir()):
+                    seen.setdefault(m.group(1), []).append(m.group(2))
+    running = {t.id for t in topics}
+    for tid, slugs in seen.items():
+        if tid in running and len(set(slugs)) > 1:
+            doc.add(WARN, f"ID {tid} is used for different topics ({', '.join(sorted(set(slugs)))}) — rename one folder to a free ID")
+    if not all((root / v).is_file() for v in T.VIEWS):
+        doc.add(WARN, "board.md, resume.md or Desk.md missing — hq.py views writes them")
+
+
 def doctor_gates(doc: Doctor, prof) -> None:
     """[[gates]], the old extra_gates and the project's own loop graph."""
     gates = prof.data["gates"]
@@ -1141,11 +1159,7 @@ def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
     elif not os.access(root, os.W_OK):
         doc.add(FAIL, f"work root {root} is not writable")
     else:
-        missing = [f for f in ("Desk.md", "build/board.md", "office/board.md") if not (root / f).is_file()]
-        if missing:
-            doc.add(FAIL, f"work root {root}: missing {', '.join(missing)} — run /agent-hq:init")
-        else:
-            doc.add(OK, f"work root {root}")
+        doctor_topics(doc, prof, root)
 
     if not prof.repos:
         doc.add(WARN, "no [[repos]] in the profile")
@@ -1175,13 +1189,46 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--root", help="work root override")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    b = sub.add_parser("board", help="move/create a topic line on the board")
+    nw = sub.add_parser("new", help="new topic: reserves the ID, creates folder and status.md")
+    nw.add_argument("team"); nw.add_argument("--slug", required=True)
+    st = sub.add_parser("set", help="change fields of a topic's status.md")
+    st.add_argument("id")
+    for x in (nw, st):
+        x.add_argument("--title", required=x is nw, help="one line: what the topic is about")
+        x.add_argument("--column", help=", ".join(T.COLUMNS))
+        x.add_argument("--waiting", help="open question to the owner; \"\" clears it")
+        x.add_argument("--next", help="next step")
+        x.add_argument("--pr", action="append", help="KEY#N, owner/repo#N or PR URL; repeatable")
+    nw.set_defaults(fn=cmd_new)
+    st.set_defaults(fn=cmd_set)
+
+    ls = sub.add_parser("list", help="open topics; or what waits, what is done, what was left over")
+    ls.add_argument("team", nargs="?")
+    which = ls.add_mutually_exclusive_group()
+    which.add_argument("--all", action="store_true", help="with the backlog")
+    which.add_argument("--waiting", action="store_true", help="only what waits on the owner")
+    which.add_argument("--done", nargs="?", type=int, const=20, help="the last N (20) finished topics")
+    which.add_argument("--follow-ups", action="store_true", help="unchecked boxes under ## Follow-ups in the archive")
+    ls.add_argument("--width", type=int, default=200)
+    ls.set_defaults(fn=cmd_list)
+
+    cl = sub.add_parser("close", help="balance into the archive note, topic to Done")
+    cl.add_argument("id"); cl.add_argument("result")
+    cl.set_defaults(fn=cmd_close)
+
+    v = sub.add_parser("views", aliases=["desk"], help="rewrite board.md, resume.md and Desk.md")
+    v.set_defaults(fn=cmd_views)
+
+    mi = sub.add_parser("migrate", help="once: a work root from before 0.5 gets one status.md per topic")
+    mi.add_argument("--dry-run", action="store_true")
+    mi.set_defaults(fn=cmd_migrate)
+
+    b = sub.add_parser("board", help="older form of set / new (until 0.6.0)")
     b.add_argument("team"); b.add_argument("id"); b.add_argument("column")
-    b.add_argument("--line", help="new line text (with or without '- [ID]')")
-    b.add_argument("--slug", help="disambiguate an ID that appears with different slugs")
+    b.add_argument("--line"); b.add_argument("--slug")
     b.set_defaults(fn=cmd_board)
 
-    n = sub.add_parser("next-id", help="print the next free topic ID")
+    n = sub.add_parser("next-id", help="older form of new (until 0.6.0)")
     n.add_argument("team")
     n.set_defaults(fn=cmd_next_id)
 
@@ -1193,16 +1240,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     lg.add_argument("--sid", help="session UUID (prefix)")
     lg.set_defaults(fn=cmd_log)
 
-    s = sub.add_parser("summary", help="append a balance row to the team timelog")
+    s = sub.add_parser("summary", help="older form of close (until 0.6.0)")
     s.add_argument("team"); s.add_argument("id"); s.add_argument("phase"); s.add_argument("result")
     s.set_defaults(fn=cmd_summary)
 
-    r = sub.add_parser("resume", help="print open board items")
-    r.add_argument("team"); r.add_argument("--width", type=int, default=140)
+    r = sub.add_parser("resume", help="older form of list (until 0.6.0)")
+    r.add_argument("team"); r.add_argument("--width", type=int, default=200)
     r.set_defaults(fn=cmd_resume)
-
-    d = sub.add_parser("desk", help="rewrite Desk.md from the boards")
-    d.set_defaults(fn=cmd_desk)
 
     m = sub.add_parser("metrics", help="metrics for a topic (gh read-only)")
     m.add_argument("team"); m.add_argument("id")
@@ -1231,7 +1275,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         ctx = make_ctx(a.profile, a.root, need_profile=a.cmd == "profile")
         rc = a.fn(ctx, a)
-    except (HQError, P.ProfileError) as e:
+    except (HQError, T.TopicError, P.ProfileError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     return rc or 0

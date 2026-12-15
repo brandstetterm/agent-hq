@@ -131,7 +131,7 @@ greeter/
 ├── api/                    your repo, untouched
 └── notes/work/             the team's notes, its own git repo
     ├── README.md  Desk.md  me/tasks.md
-    ├── build/   board.md  resume.md  timelog.md  inbox/  topics/  archive/
+    ├── build/   board.md  resume.md  inbox/  topics/  archive/
     └── office/  (same)
 ```
 
@@ -197,6 +197,7 @@ notes/work/
     ├── board.md                             B-001 under "## Review", with the PR link
     ├── resume.md                            B-001: in review, next step: wait for merge
     └── topics/B-001-greet-typo/
+        ├── status.md                        where the topic stands; the three files above are made from it
         ├── design.md                        short: goal, the one work package
         ├── ledger.md                        reviewer findings (none) and their decisions
         ├── timelog.md                       one tagged line per phase
@@ -226,7 +227,7 @@ lead  B-001 merged → metrics written → Done → archivist.
 ```
 
 The topic folder is gone; `build/archive/B-001-greet-typo.md` keeps the summary, the decisions, the PR link and a
-metrics block. `build/timelog.md` has one balance row for it.
+metrics block. `hq.py list --done` shows it with result and time.
 
 ## 6. A feature with a decision round
 
@@ -249,7 +250,7 @@ lead  B-002 created. Researcher is reading app/main.py and the tests.
 
 ### The decision round
 
-The lead logs the open questions in the decision log of `design.md`, moves the topic to the Decision column and asks:
+The lead logs the open questions in the decision log of `design.md`, enters the step Decision (the board follows) and asks:
 
 ```text
 ┌ Decision 1/2 · How does the caller choose the language?
@@ -262,7 +263,7 @@ The lead logs the open questions in the decision log of `design.md`, moves the t
 USER INPUT REQUIRED: B-002 decisions
 ```
 
-**What appears in `notes/work`:** `Desk.md` now lists B-002 under "Decision needed" with a link to its design, and
+**What appears in `notes/work`:** `Desk.md` now lists B-002 under "Decision needed" with the question and a link to its design, and
 `build/board.md` shows it under `## Decision`. If you close the session now, nothing is lost: the next
 `/agent-hq:build-lead continue` asks the same card again.
 

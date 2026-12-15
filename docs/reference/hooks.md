@@ -78,7 +78,7 @@ Allowed: `vitest related --run <files>`, `vitest run <test files>`, `jest --find
 
 **Scope:** the guard acts only when the folder the command runs in (the hook's working directory, adjusted by a
 leading `cd <dir> &&` or a package manager's `-C` / `--dir` / `--prefix` / `--cwd <dir>`) lies inside a `[[repos]]`
-entry whose `stack` contains `typescript`, `react` or `nextjs` (or the legacy `nextjs-pnpm`), or whose `stack_skill`
+entry whose `stack` contains `typescript`, `react` or `nextjs`, or whose `stack_skill`
 names a `stack-typescript`, `stack-react` or `stack-nextjs` skill. Without a profile it acts when that folder, or a
 parent up to the git root, has a JavaScript lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`,
 `bun.lockb`). In other repos of the same project nothing is blocked.

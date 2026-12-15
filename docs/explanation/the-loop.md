@@ -68,8 +68,24 @@ own gates by editing them on its branch.
 ## Where the state lives
 
 `.agent-hq/.state/` holds the current step per topic, gate results and PR state. It is local to your machine and ignored
-by git. Deleting it loses no work: notes, decisions and the board live in the work root; the lead starts the topic in
-the loop again.
+by git. Deleting it loses no work: notes, decisions and the status of each topic live in the work root. The status also
+names flow and step, so `loop.py resume` goes on from there, on another computer too.
+
+## Why the board follows the loop
+
+Each step names its board column, and `loop.py` sets it. Two records of the same fact drift apart: an agent that has to
+report step and column separately forgets one of them. So red CI takes a topic off your Desk until it is your turn again.
+
+| Steps | Column |
+|-------|--------|
+| Intake, Research, Expert panel | Research |
+| Decision round | Decision |
+| Design | Design |
+| Tests first to Handoff, PR feedback | In Progress |
+| Draft PR | Review |
+| Merged, Archive | Done |
+
+Backlog and Ready have no step. The lead sets them with `hq.py set`, which holds until the next step.
 
 ## Related
 
