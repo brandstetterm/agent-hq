@@ -9,7 +9,12 @@
     {
       "name": "agent-hq",
       "source": "./plugins/agent-hq",
-      "description": "Core: build/office leads, retro, init, 11 agent roles, process, hq.py, guardrail hooks."
+      "description": "Core: build/office leads, retro, init, 11 agent roles, process, gates with a push gate, the loop as a state machine, PR watcher, hq.py, guardrail hooks."
+    },
+    {
+      "name": "loop-panel",
+      "source": "./plugins/loop-panel",
+      "description": "Optional live panel: the build loop as a graph with current step, gate results and PR state; read-only."
     },
     {
       "name": "stack-typescript",
