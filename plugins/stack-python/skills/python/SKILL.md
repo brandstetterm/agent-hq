@@ -68,6 +68,9 @@ its scoped tasks where they exist. Python version: the one in `.python-version` 
   over **staged, not committed** (never `--no-verify`); the implementer commits them first as `test:`.
 
 ## Gates
+The repo's profile `[[gates]]` win: `gates.py run` runs them. The commands below are for repos without them and for
+writing new entries.
+
 **Per-WP gates (scoped, in `<wt>`):**
 ```bash
 <run> ruff check <changed files>             # flake8 repos: <run> flake8 <changed files>

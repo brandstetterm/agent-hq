@@ -93,6 +93,10 @@ unless the design says so. Hand-maintained API types must match the server schem
   as `test:`.
 
 ## Gates
+The repo's profile `[[gates]]` win: `gates.py run` runs them. The commands below are for repos without them and for
+writing new entries. Template for a mutation-test gate (StrykerJS, changed lines only):
+`${CLAUDE_PLUGIN_ROOT}/templates/gates/mutation.py`; its header shows the `run` line.
+
 **Per-WP gates (scoped, in `<wt>`):**
 ```bash
 <x> tsc --noEmit                         # always; or `<x> tsc -p <tsconfig dir> --noEmit` / the repo's typecheck script
