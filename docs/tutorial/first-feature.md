@@ -124,7 +124,7 @@ Then it asks one question card. Pick the recommendations:
 ```text
 greeter/
 ├── .agent-hq/
-│   ├── profile.toml        project settings (open it: one [[repos]] block for api)
+│   ├── profile.toml        project settings (open it: one [[repos]] block for api, [[gates]] for its tools)
 │   └── learnings.md        empty sections Process / Build / Office
 ├── .claude/settings.json   plugins + "ask first" prompts for gh comments, reviews, issues
 ├── CLAUDE.md               a short agent-hq block
@@ -152,11 +152,15 @@ This runs `hq.py doctor`:
 ✓ work root /home/you/greeter/notes/work is its own git repository
 ✓ repo api: /home/you/greeter/api (base main)
 ✓ repo api: stack python → stack-python:python (plugin stack-python installed)
+✓ repo api: gates ruff, format, tests (enforce block)
 ✓ gh CLI authenticated
 ✓ git user configured
 ✓ worktree dir /home/you/greeter/.worktrees: project root is not a git repo, nothing to ignore
 doctor: 0 error(s), 0 warning(s)
 ```
+
+The gates are the checks `init` found in the project (here ruff and pytest). A script runs them on every change, and
+nothing is pushed before they are green ([Add your own gate](../how-to/add-a-gate.md)).
 
 Fix any `✗` before you go on; each line says how.
 
@@ -174,7 +178,7 @@ lead  B-001 created (fast lane). One work package in api, stack skills stack-pyt
       Worktree .worktrees/B-001-wp01 on fix/greet-typo from main.
       test-writer: 1 failing test (default greeting is "Hello, world!").
       implementer: green, 1 commit.
-      Gates: ruff check ✓ · ruff format --check ✓ · pytest (tests/test_main.py) ✓
+      Gates: ruff ✓ · format ✓ · tests ✓
       Reviewer: approve, 0 blockers. Handoff gates ✓ · idcheck clean.
       Draft PR opened.
 
@@ -314,6 +318,8 @@ The team stopped for you exactly twice per topic: for decisions and for the draf
 
 - Drop tasks into `notes/work/me/tasks.md` under "Build"; `/agent-hq:build-lead continue` picks them up.
 - Let the office team review a PR: `/agent-hq:office-lead review PR #2`.
+- Add a check of your own: `/agent-hq:add-gate coverage of changed files at least 80 %`.
+- See where a topic stands: install the [loop panel](../how-to/use-the-loop-panel.md).
 - After a few topics, run `/agent-hq:retro`.
 - Adapt the setup: [Customize for a project](../how-to/customize-for-a-project.md), [Add a stack](../how-to/add-a-stack.md).
 - Understand the design: [Why agent-hq works this way](../explanation/why-agent-hq.md).

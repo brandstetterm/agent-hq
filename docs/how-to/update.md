@@ -15,6 +15,7 @@ Back to the [README](../../README.md).
 
    ```bash
    claude plugin update agent-hq@agent-hq --scope project
+   claude plugin update loop-panel@agent-hq --scope project           # if installed
    claude plugin update stack-typescript@agent-hq --scope project     # the packs you use
    claude plugin update kb-vault@agent-hq --scope project             # if installed
    claude plugin update feature-atlas@agent-hq --scope project        # if installed
@@ -33,6 +34,23 @@ Back to the [README](../../README.md).
 
 A running topic is safe to continue after an update: its state is in the work root, and the new lead picks it up with
 `/agent-hq:build-lead continue`.
+
+## 0.3 → 0.4 (enforced gates, the loop, PR watcher, panel)
+
+Your profile keeps working, and nothing blocks a push until you add `[[gates]]`. After updating:
+
+1. **Turn gates on** (recommended): `/agent-hq:add-gate` proposes entries for the tools your repos use. From the first entry
+   on, a branch of that repo is pushed only when its gates are green, in every Claude Code session of the project.
+2. **You use `[review] extra_gates`:** it still works, run by hand and not enforced. Move each command into a `[[gates]]`
+   entry (`name` and `run` are enough) and delete the key; `doctor` warns until then.
+3. **You have a review bot:** add it as [`[[review_bots]]`](watch-pull-requests.md#review-bots), so it wakes the lead only
+   with findings.
+4. **Optional:** the live panel, `claude plugin install loop-panel@agent-hq --scope project`
+   ([Use the loop panel](use-the-loop-panel.md)).
+
+New without any setup: the lead moves topics through a [state machine](../explanation/the-loop.md), and a Stop hook
+holds a turn once that ends in the middle of a step without a reason. Too strict? `[loop] enforce = "warn"` or `"off"`.
+Running topics enter the loop when you continue them. The new folder `.agent-hq/.state/` ignores itself in git.
 
 ## 0.3 → 0.3.1 / kb-vault 0.1 → 0.2 (feature atlas split off)
 
@@ -70,7 +88,7 @@ The core and the stack packs change only in wording.
 
 2. The profile keeps working: `stack = "nextjs-pnpm"` resolves to `typescript, react, nextjs` and `stack = "python-uv"`
    to `python`. `hq.py doctor` warns (`!`) about each legacy name; change the line to `stack = "nextjs"` or
-   `stack = "python"` when convenient. The aliases are removed in 0.4.0.
+   `stack = "python"` when convenient. The aliases are removed in 0.5.0.
 
 3. Scripts that read `hq.py profile --json`: `repos[].stack_skills` is the new list (base first);
    `repos[].stack_skill` now holds only the top layer.

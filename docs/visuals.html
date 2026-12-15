@@ -181,7 +181,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
    <div class="step s-core"><div class="num">1</div><div class="body">
     <small>core plugin · same in every project</small>
     <h3><svg class="i"><use href="#layers"/></svg>agent-hq — the workflow</h3>
-    <ul><li>build-lead</li><li>office-lead</li><li>retro</li><li>11 agent roles</li><li>process</li><li>guardrails</li></ul></div></div>
+    <ul><li>build-lead</li><li>office-lead</li><li>retro</li><li>11 agent roles</li><li>process</li><li>enforced gates</li><li>PR watcher</li><li>guardrails</li></ul></div></div>
    <div class="plus">+</div>
    <div class="step s-stack"><div class="num">2</div><div class="body">
     <small>stack skill · how to test, lint and run your code</small>
@@ -220,9 +220,9 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
   <div class="side">
    <span class="chip" style="background:#ffe3d8;color:#b3341a"><svg class="i"><use href="#term"/></svg>/agent-hq:build-lead &lt;task&gt;</span>
    <h2 style="margin-top:16px">Twelve steps,<br>two stops for you.</h2>
-   <p>The lead orchestrates and runs the gates itself. Agents do one work package each. You answer question cards and review the draft PR — nothing else.</p>
+   <p>The lead orchestrates. A script runs your gates, and only green code is pushed. Every fix goes back through gates and review. You answer question cards and review the draft PR — nothing else.</p>
    <div class="who">
-    <div><i style="background:var(--core)"><svg class="i" style="width:16px;height:16px"><use href="#gear"/></svg></i>Lead session — orchestrates, runs deterministic gates</div>
+    <div><i style="background:var(--core)"><svg class="i" style="width:16px;height:16px"><use href="#gear"/></svg></i>Lead session — orchestrates, runs your gates</div>
     <div><i style="background:var(--next)"><svg class="i" style="width:16px;height:16px"><use href="#bot"/></svg></i>Subagent — one role, one work package</div>
     <div><i style="background:var(--proj)"><svg class="i" style="width:16px;height:16px"><use href="#hand"/></svg></i>You — decide and review in chat</div>
    </div>

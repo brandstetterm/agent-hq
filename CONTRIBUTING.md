@@ -8,6 +8,7 @@ proposals from a project's retro become pull requests, and how releases are vers
 ```text
 .claude-plugin/marketplace.json     the marketplace: one entry per plugin
 plugins/agent-hq/                   core: lead skills, init, retro, new-stack, 11 agents, process, templates, hq.py, hooks
+plugins/loop-panel/                 optional live panel (a mod: TypeScript hooks module), reads loop.py export
 plugins/stack-typescript/           base stack pack + scoped-test guard hook
 plugins/stack-react/                React layer pack (on typescript)
 plugins/stack-nextjs/               Next.js layer pack (on react + typescript)

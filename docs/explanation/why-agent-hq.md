@@ -50,7 +50,9 @@ describe the agreed behaviour rather than whatever the code happens to do, and a
 being red first.
 
 Quality is never judged by eye. After the implementer, the **lead runs the gates itself**: lint, format check, type
-check and the scoped tests from the stack skill's section Gates. A green gate is a fact; "looks good" from the agent
+check and the scoped tests, as listed in the profile's `[[gates]]` (or the stack skill's section Gates). A script runs
+them and a hook refuses the push without its record, so it does not depend on the lead remembering
+([How the loop works](the-loop.md)). A green gate is a fact; "looks good" from the agent
 that wrote the code is not. Gates are scoped to the changed files and their tests, because full suites are slow, flaky
 for reasons unrelated to the change, and burn context. Before the first push come the wider handoff gates, so CI is not
 the first place a failure shows up.

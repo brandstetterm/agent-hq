@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0 — unreleased
+The build loop becomes a state machine, and gates are enforced instead of requested.
+- agent-hq: **own gates** as `[[gates]]` in the profile. `gates.py` runs them on the changed files and records the result
+  for the commit; guard rule (f) refuses `git push` and `gh pr create` without a green record. `mode = "report"` for
+  gates on trial, `when = "handoff"` for slow ones. New skill **`/agent-hq:add-gate`**; `/agent-hq:init` proposes gates for the
+  tools it finds. Without `[[gates]]` nothing is enforced.
+- agent-hq: **`loop.py`** and `process/loop.toml`: allowed steps, the lead's instruction at each, four flows
+  (`feature`, `bugfix`, `fast`, `pr-maintenance`); projects change them in `.agent-hq/loop.toml`. A Stop hook holds a turn
+  once that ends in the middle of a step without a stop line. `[loop] enforce = "block" | "warn" | "off"`.
+- agent-hq: **`pr_watch.py`** watches draft PRs in the background and wakes the lead on CI results, conflicts, comments and
+  merges; `[[review_bots]]` mutes bot comments without a finding.
+- Marketplace: new optional plugin **`loop-panel` 0.1.0**: `/loop-panel` shows the loop as a live graph with gate results,
+  PR state and how often a topic went back.
+- `stack-typescript` 0.4.0: template for a mutation-test gate (StrykerJS, changed lines only). `stack-python` 0.3.2: wording.
+- `hq.py doctor` checks gates and the loop graph; `hq.py profile` lists them. `[review] extra_gates` is legacy (still run by
+  hand, `doctor` warns). The stack aliases `nextjs-pnpm` and `python-uv` stay until 0.5.0.
+- Docs: how-tos for gates, PR watching, the loop and the panel, an explanation of the loop, a reference for the three
+  scripts; `scripts/ci_check_docs.py` keeps keys, version and links in step. What to do when updating:
+  [Update](docs/how-to/update.md#03--04-enforced-gates-the-loop-pr-watcher-panel).
+
 ## 0.3.1 — 2026-12-14
 Project memory in three tiers: the logbook (core), the knowledge base (`kb-vault`) and the feature atlas, now its own
 plugin with a generator.
