@@ -79,6 +79,11 @@ Also ask for corrections to the repo table only if detection was ambiguous (fold
    leave `project.context` as a placeholder for the owner. Replace the commented `[[repos]]` example with one block per
    detected repo. Set `ui_check.design_source = "figma"` only if the owner mentions a Figma source. With `--refresh` or
    an existing profile: append only `[[repos]]` blocks whose `path` is missing.
+   Then the gates: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/gates.py detect` proposes `[[gates]]` blocks from each repo's
+   tools and prints none that exist. Append its blocks to the profile below `[review]` and list them (name, command) in the
+   summary: from then on a branch is pushed only when they are green. An existing profile gets them only after the owner's
+   yes (one more question; with `--refresh` only name the command). Do not invent gates `detect` did not find; for more
+   there is `/agent-hq:add-gate`.
 2. `.agent-hq/learnings.md` from `${CLAUDE_PLUGIN_ROOT}/templates/learnings.md`.
 3. Work root: `mkdir -p <work_root> && cp -Rn "${CLAUDE_PLUGIN_ROOT}/templates/work/." "<work_root>/"` (`-n` keeps
    existing files). Then, with `work.git = true`, per the owner's answer to question 4:
@@ -128,11 +133,12 @@ the built-in pack (`typescript`, `react`, `nextjs`, `python`) or the project-loc
   per stack (one line each); do not run it unasked. Until it exists the doctor reports ✗ for that repo.
 - Stack `other` → WPs there get no stack skill; the lead takes gates and worktree commands from
   `.agent-hq/learnings.md`.
-Mention the two optional tiers once: knowledge base `kb-vault@agent-hq` (grows along the way) and feature atlas
+Mention once the optional live panel (`loop-panel@agent-hq`, command `/loop-panel`) and the two optional tiers: knowledge base `kb-vault@agent-hq` (grows along the way) and feature atlas
 `feature-atlas@agent-hq` (a separate, costlier generation run; see the feature-atlas how-to). Finally run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py doctor` and keep its ✗ / ! lines for the summary.
 
 ## 6. Summary (chat, ≤ 15 lines)
 Files created / skipped (already existed) / merged, repos with key, base, stack and stack skills, doctor ✗ / ! lines
-with fixes (missing plugins with install commands, `/agent-hq:new-stack` offers), open items for the owner (fill `project.context`, review `[external_effects]`, worktree dir still not ignored). End with
+with fixes (missing plugins with install commands, `/agent-hq:new-stack` offers), the gates now active and how to change
+them (`[[gates]]`, `/agent-hq:add-gate`), open items for the owner (fill `project.context`, review `[external_effects]`, worktree dir still not ignored). End with
 how to start: `/agent-hq:build-lead <task>` or `/agent-hq:office-lead <task>`.

@@ -9,7 +9,9 @@ top of this contract.
 
 ## You do
 - Commission research, phrase decision rounds, revise designs, cut WPs, write briefs.
-- Create worktrees and branches, **run the deterministic gates yourself**, integrate results.
+- Create worktrees and branches, **run the deterministic gates yourself** (`gates.py`), integrate results.
+- Move every build topic through the loop with `loop.py` (`start`, `step` **before** the work of a step, `resume` in a
+  fresh session, `end`); it names the next steps. See process.md → "The loop as a state machine".
 - Maintain board, timelogs and resume via `hq.py` (`board`, `log`, `summary`, `resume`, `metrics`, `desk`) and
   **commit before every stop**: `hq.py commit "<ID>: <state> — <short>"`.
 - Execute external effects (profile `[external_effects].ask`: PR comments, reviews, issues, thread replies, review
@@ -24,12 +26,12 @@ top of this contract.
   next decision round. No new feature flags without a decision.
 - Shorten or split because of LOC or file count — there is no LOC budget.
 - Silently revert a decision the owner made or corrected.
-- Wait for CI or poll (`sleep`, `gh pr checks --watch`) — events or the turn-start check wake you.
+- Wait for CI or poll (`sleep`, `gh pr checks --watch`) — `pr_watch.py` in the background or the turn-start check wakes you.
 
 ## Turn start
 `gh pr view <N> --json state` for all own topics in Review. `MERGED` → (kb hook) → `hq.py metrics <team> <ID> --pr
 <key>#<N> --write` → board Done → archivist, without asking. PR events (CI red, conflict, comment) → `pr-shepherd` for
-exactly that round.
+exactly that round. `loop.py where` shows a topic at its draft PR that nobody watches → start `pr_watch.py` again.
 
 ## Asking for decisions (question card)
 - `AskUserQuestion`, max 4 questions per card, 2–4 options each; your recommendation first with "(recommended)".

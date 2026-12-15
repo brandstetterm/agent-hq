@@ -35,6 +35,9 @@ Where an approved change lands:
    - phases with high agent time per result · review rounds per WP · red gates after handoff
    - repeated corrections by the owner (→ a rule in learnings/contract instead of saying it again)
    - agents on too high/low model or effort · oversized briefs/handoffs · unnecessary stop points
+   - gates on trial (`mode = "report"`): `<project>/.agent-hq/.state/gate-results.jsonl` holds every result. Steadily
+     green or right about real gaps → propose `block`; mostly noise → change or drop it
+   - pushes refused or overridden (`push-gate.jsonl`) and turns held (`loop-stop.jsonl`) in the same folder
    - late blockers (panel, bot, owner, post-merge) from `hq.py metrics` / archive metrics
    - control question: "Would our numbers show it if the agents stopped helping?"
 4. Proposals in the chat: per proposal problem (with a number), change (file), scope tag, expected effect, risk. Max 5.

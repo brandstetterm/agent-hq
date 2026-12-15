@@ -1,5 +1,5 @@
 {
-  "description": "agent-hq core guardrails: no hook bypass, no merge/ready, no broad process kills, bot-review round cap, read brake for read-only subagents, gh api writes ask first",
+  "description": "agent-hq core guardrails: no hook bypass, no merge/ready, no broad process kills, bot-review round cap, read brake for read-only subagents, gh api writes ask first, no push without green gates; a lead ends its turn only at a declared stop",
   "hooks": {
     "PreToolUse": [
       {
@@ -11,6 +11,20 @@
             "timeout": 15,
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/guard.py"
+            ]
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "timeout": 15,
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/loop_stop.py"
             ]
           }
         ]
