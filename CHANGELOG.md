@@ -16,6 +16,8 @@ The build loop becomes a state machine, and gates are enforced instead of reques
 - `stack-typescript` 0.4.0: template for a mutation-test gate (StrykerJS, changed lines only). `stack-python` 0.3.2: wording.
 - `hq.py doctor` checks gates and the loop graph; `hq.py profile` lists them. `[review] extra_gates` is legacy (still run by
   hand, `doctor` warns). The stack aliases `nextjs-pnpm` and `python-uv` stay until 0.5.0.
+- Fix: in a project whose repo is the project root, `hq.py` called from a team worktree used the worktree's own profile copy
+  and wrote notes there. It now always uses the profile beside the main checkout.
 - Docs: how-tos for gates, PR watching, the loop and the panel, an explanation of the loop, a reference for the three
   scripts; `scripts/ci_check_docs.py` keeps keys, version and links in step. What to do when updating:
   [Update](docs/how-to/update.md#03--04-enforced-gates-the-loop-pr-watcher-panel).

@@ -9,6 +9,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
+import hq  # noqa: E402
+import profile as P  # noqa: E402
 from _fixture import Project, call, commit, gate, sh  # noqa: E402
 
 
@@ -125,6 +127,9 @@ class Profiles(Project):
         self.assertEqual(prof.project_root, repo)
         self.assertEqual([j["name"] for j in gates.jobs_for(prof, wt, None, True)], ["mine"])
         self.assertEqual(gates.profile_for(wt / ".agent-hq").project_root, repo)
+        os.chdir(wt)  # hq.py and loop.py too: notes and state belong to the main checkout
+        self.assertEqual(hq.make_ctx(None, None).profile.project_root, repo)
+        self.assertEqual(P.load().project_root, repo)
 
     def test_state_stays_out_of_git(self):
         self.prof.state_path("gates", "x.json")

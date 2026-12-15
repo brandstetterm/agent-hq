@@ -79,7 +79,7 @@ agent-hq/                                  marketplace repo
   - `.agent-hq/.state/` — runtime state of gates.py, loop.py and pr_watch.py; ignores itself in git.
   - `work_root` (from the profile) — the notes folder.
 - Scripts find the profile by: `--profile PATH` → env `AGENT_HQ_PROFILE` → walk up from cwd looking for
-  `.agent-hq/profile.toml`. gates.py, loop.py, pr_watch.py and the push gate use `Profile.for_checkout`: from a team
+  `.agent-hq/profile.toml`. All scripts and hooks of the core use `Profile.for_checkout`: from a team
   worktree that is the profile beside the main checkout, never the worktree's own copy. Relative paths in the profile are relative to the folder that contains `.agent-hq/`.
 - Plugin `userConfig` is NOT used (its values are stored per user, not per project). All config is in the profile.
 

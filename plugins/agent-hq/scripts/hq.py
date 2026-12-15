@@ -108,7 +108,7 @@ class Ctx:
 
 def make_ctx(profile_arg: Optional[str], root_arg: Optional[str], need_profile: bool = False) -> Ctx:
     try:
-        prof = P.Profile.discover(profile_arg)
+        prof = P.Profile.for_checkout(Path.cwd(), profile_arg)
     except P.ProfileError as e:
         raise HQError(str(e)) from e
     if prof is None:
@@ -1122,7 +1122,7 @@ def doctor_gates(doc: Doctor, prof) -> None:
 def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
     doc = Doctor()
     try:
-        prof = P.Profile.discover(profile_arg)
+        prof = P.Profile.for_checkout(Path.cwd(), profile_arg)
     except P.ProfileError as e:
         prof = None
         doc.add(FAIL, f"profile invalid: {e}")
