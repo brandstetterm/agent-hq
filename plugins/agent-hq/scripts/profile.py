@@ -606,7 +606,7 @@ def _bot_errors(bots: list[Any]) -> list[str]:
 
 def load(explicit: Optional[str] = None, start: Optional[str] = None) -> Profile:
     """Discover and load; raises ProfileError when none is found."""
-    p = Profile.discover(explicit, start)
+    p = Profile.for_checkout(Path(start or os.getcwd()), explicit)
     if p is None:
         raise ProfileError(f"no {PROFILE_DIR}/{PROFILE_FILE} found from {start or os.getcwd()} upwards "
                            f"(run the agent-hq init skill, or pass --profile / set {ENV_PROFILE})")

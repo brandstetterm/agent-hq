@@ -370,7 +370,7 @@ def load_profile(cwd: str):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)  # type: ignore[union-attr]
         for start in [s for s in (cwd, os.environ.get("CLAUDE_PROJECT_DIR")) if s]:
-            prof = mod.Profile.discover(None, start)
+            prof = mod.Profile.for_checkout(Path(start))
             if prof is not None:
                 return prof
     except Exception as e:  # invalid profile: fall back to the profile-free rules
