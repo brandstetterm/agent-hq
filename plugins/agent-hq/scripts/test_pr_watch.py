@@ -83,7 +83,7 @@ class Digest(unittest.TestCase):
 class Watch(Project):
     def setUp(self):
         super().setUp()
-        self.now = 0.0
+        self.now, self.waits = 0.0, []
 
     def watch(self, polls, specs=("7",), during=None):
         it = iter(polls)
@@ -96,6 +96,7 @@ class Watch(Project):
 
         def sleep(s):
             self.now += s
+            self.waits.append(s)
             self.assertTrue(w.is_watching(w.load(self.prof, "B-900")))
             if during:
                 during()
@@ -115,6 +116,17 @@ class Watch(Project):
         self.assertIn("#7 merged", out)
         self.assertNotIn("anna", out)
         self.assertEqual(w.hint(self.prof, "B-900"), "")
+
+    def test_polls_every_minute_only_while_checks_run(self):
+        busy, green = raw([run("a", "", "IN_PROGRESS")]), raw([run("a")])
+        rc, out = self.watch([raw(), busy, green, green])  # no check yet, running, green, green confirmed
+        self.assertEqual((rc, "CI green" in out, self.waits), (0, True, [60, 60, 60]))
+        self.waits = []
+        self.watch([green, green, raw([run("a")], state="MERGED")], specs=())
+        self.assertEqual(self.waits, [300, 300])
+        self.waits = []  # a repo without CI: fast only for the first minutes
+        self.watch([raw()] * 7 + [raw(state="CLOSED")], specs=("8",))
+        self.assertEqual(self.waits, [60] * 5 + [300, 300])
 
     def test_an_error_is_retried_then_reported(self):
         rc, out = self.watch([w.WatchError("HTTP 502"), raw(), raw(state="CLOSED")])

@@ -32,6 +32,7 @@ import gates  # noqa: E402
 FIELDS = "number,url,title,state,isDraft,mergeable,headRefOid,reviewDecision,statusCheckRollup"
 OK = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 WAITING = {"", "PENDING", "EXPECTED"}
+BUSY_S = 60  # between polls while checks run
 RED_WAIT_S = 15 * 60  # a red check waits this long for the rest of the CI, so one round sees all failures
 MAX_ERRORS = 6
 
@@ -174,6 +175,14 @@ def is_open(p: dict) -> bool:
     return p.get("state", "OPEN") == "OPEN"
 
 
+def is_moving(p: dict, is_fresh: bool) -> bool:
+    """Checks run, a green result waits for its second look, or (just started) no check is registered yet."""
+    ci = p.get("checks")
+    if not is_open(p) or not ci:
+        return False
+    return bool(ci["pending"] or (ci["pass"] and not ci["fail"] and p["seen"]["ci"] != "green") or (is_fresh and not any(ci.values())))
+
+
 def is_watching(doc: dict) -> bool:
     return bool(doc.get("pid")) and gates.is_alive(doc["pid"])
 
@@ -267,14 +276,15 @@ def watch(prof: Any, tid: str, specs: list[str], interval: float = 300, once: bo
         if is_over:
             print(f"{tid}: the PR is no longer watched ({error or 'time is up'}). Start it again.")
             return 1
-        sleep(interval)
+        is_fresh = clock() - began < interval
+        sleep(min(interval, BUSY_S) if any(is_moving(p, is_fresh) for p in doc["prs"].values()) else interval)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="pr_watch.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("id")
     ap.add_argument("--pr", action="append", default=[], help="web#12, owner/repo#12, a PR URL, or 12 with one repo; repeat for more")
-    ap.add_argument("--interval", type=float, default=300, help="seconds between polls (min. 60)")
+    ap.add_argument("--interval", type=float, default=300, help="seconds between polls (min. 60); every 60 while checks run")
     ap.add_argument("--max-hours", type=float, default=72)
     ap.add_argument("--once", action="store_true")
     a = ap.parse_args(argv)
