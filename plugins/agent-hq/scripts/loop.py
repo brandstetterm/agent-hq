@@ -5,7 +5,8 @@
   loop.py step    <ID> <node> [--wt DIR ...]   go on; refused unless the graph allows it. Leaving a gate step needs
                                                green gates for every worktree (--wt)
   loop.py where   [<ID>]                       current step, allowed next steps, instruction
-  loop.py resume  <ID>                         the same, and this session takes the topic over
+  loop.py resume  <ID>                         the same, and this session takes the topic over; also from the topic's
+                                               status.md when this machine has no state for it
   loop.py end     <ID>                         take the topic out of the loop
   loop.py check                                validate the graph (built-in plus .agent-hq/loop.toml)
   loop.py mermaid <ID> [--write]               the graph with the current step marked; --write puts loop.md into the
@@ -13,6 +14,8 @@
   loop.py export                               JSON for the loop panel: steps, flows, topics with gates and PRs
 
 State: .agent-hq/.state/loop/<ID>.json (step, flow, history, `sid` = the Claude session that moved it last).
+Every move also sets `step` and the step's board column in the topic's status.md and refreshes the board; leaving a
+step of the owner clears the open question (`waiting`).
 Graph: process/loop.toml of the plugin, merged with the project's .agent-hq/loop.toml.
 """
 from __future__ import annotations
@@ -28,12 +31,13 @@ from typing import Any, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
 import pr_watch  # noqa: E402
+import topics as T  # noqa: E402
 
 P = gates.P
 GRAPH = Path(__file__).resolve().parent.parent / "process" / "loop.toml"
 PROJECT_GRAPH = "loop.toml"
 ID_RE = re.compile(r"[A-Z][A-Z0-9]*-\d{3,}")
-NODE_KEYS = {"kind": str, "label": str, "do": str, "next": list, "labels": dict, "signal": str, "handoff": bool, "on_red": list}
+NODE_KEYS = {"kind": str, "label": str, "do": str, "column": str, "next": list, "labels": dict, "signal": str, "handoff": bool, "on_red": list}
 FLOW_KEYS = {"start": str, "skip": list}
 KINDS = ("lead", "agent", "gate", "human", "end")
 WRITERS = ("tests", "implement")  # steps that change code
@@ -75,6 +79,8 @@ def graph_errors(graph: dict) -> list[str]:
         out += [f"step {name}: {k} is missing" for k in ("kind", "label", "do", "next") if k not in n]
         if n.get("kind") not in KINDS:
             out.append(f"step {name}: kind must be one of: {', '.join(KINDS)}")
+        if "column" in n and n["column"] not in T.COLUMNS:
+            out.append(f"step {name}: column must be one of: {', '.join(T.COLUMNS)}")
         for s in [*n.get("next", []), *n.get("labels", {}), *n.get("on_red", [])]:
             if s not in nodes:
                 out.append(f"step {name}: no step {s!r}")
@@ -191,6 +197,46 @@ def step(prof: Any, graph: dict, tid: str, to: str, wts: list[str]) -> tuple[dic
     return st, warnings
 
 
+def sync(prof: Any, graph: dict, st: dict, left: str = "") -> list[str]:
+    """Step and column into the topic's status.md, then the views. Never stops a move: returns what went wrong."""
+    node = graph["nodes"].get(st["node"], {})
+    fields = {"flow": st["flow"], "step": st["node"], **({"column": node["column"]} if "column" in node else {})}
+    if left and graph["nodes"].get(left, {}).get("kind") == "human":
+        fields["waiting"] = ""
+    try:
+        T.require_migrated(prof.work_root)
+        topic = T.find(prof.work_root, st["topic"])
+        warning = T.claim(prof, topic.id)
+        T.save(topic, **fields)
+        T.write_views(prof.work_root, prof)
+    except (T.TopicError, OSError) as e:
+        return [f"status not updated: {e}"]
+    return [warning] if warning else []
+
+
+def from_status(prof: Any, graph: dict, tid: str) -> dict:
+    """State of a topic that another machine moved, from its status.md."""
+    try:
+        topic = T.find(prof.work_root, tid)
+    except T.TopicError:
+        topic = None
+    flow, node = (topic.text("flow"), topic.text("step")) if topic else ("", "")
+    if not node or flow not in graph["flows"] or node not in graph["nodes"]:
+        raise LoopError(f"{tid} is not in the loop: loop.py start {tid} [--flow …]")
+    return {"topic": tid, "flow": flow, "node": node, "history": [{"node": node, "at": gates.stamp()}]}
+
+
+def leave(prof: Any, tid: str) -> None:
+    (prof.state_dir / "loop" / f"{tid}.json").unlink(missing_ok=True)
+    try:
+        topic = T.find(prof.work_root, tid)
+        if topic.text("step"):
+            T.save(topic, flow="", step="")
+            T.write_views(prof.work_root, prof)
+    except T.TopicError:
+        pass  # archived, or a work root from before 0.5
+
+
 def known(graph: dict, st: dict) -> str:
     if st["flow"] not in graph["flows"] or st["node"] not in graph["nodes"]:
         raise LoopError(f"{st['topic']} is at {st['flow']}/{st['node']}, which the graph no longer has: "
@@ -283,19 +329,24 @@ def main(argv: Optional[list[str]] = None) -> int:
         if prof is None:
             raise LoopError("no .agent-hq/profile.toml found — run /agent-hq:init")
         if a.cmd == "end":
-            (prof.state_dir / "loop" / f"{a.id}.json").unlink(missing_ok=True)
+            leave(prof, a.id)
             print(f"{a.id} left the loop")
             return 0
         graph = load_graph(prof)
         if a.cmd == "start":
-            print(describe(prof, graph, start(prof, graph, a.id, a.flow)))
+            st = start(prof, graph, a.id, a.flow)
+            for w in sync(prof, graph, st):
+                print(f"! {w}")
+            print(describe(prof, graph, st))
         elif a.cmd == "step":
+            left = read_state(prof, a.id)["node"]
             st, warnings = step(prof, graph, a.id, a.node, a.wt)
-            for w in warnings:
+            for w in [*warnings, *sync(prof, graph, st, left)]:
                 print(f"! {w}")
             print(describe(prof, graph, st))
         elif a.cmd == "resume":
-            st = read_state(prof, a.id)
+            here = (prof.state_dir / "loop" / f"{a.id}.json").exists()
+            st = read_state(prof, a.id) if here else from_status(prof, graph, a.id)
             write_state(prof, st)
             print(describe(prof, graph, st))
         elif a.cmd == "where":

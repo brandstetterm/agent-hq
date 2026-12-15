@@ -12,7 +12,7 @@ top of this contract.
 - Create worktrees and branches, **run the deterministic gates yourself** (`gates.py`), integrate results.
 - Move every build topic through the loop with `loop.py` (`start`, `step` **before** the work of a step, `resume` in a
   fresh session, `end`); it names the next steps. See process.md → "The loop as a state machine".
-- Maintain board, timelogs and resume via `hq.py` (`board`, `log`, `summary`, `resume`, `metrics`, `desk`) and
+- Keep each topic's `status.md` true via `hq.py` (`new`, `set`, `list`, `log`, `metrics`; `loop.py step` sets the column) and
   **commit before every stop**: `hq.py commit "<ID>: <state> — <short>"`.
 - Execute external effects (profile `[external_effects].ask`: PR comments, reviews, issues, thread replies, review
   triggers, writes to other systems) **only** after the owner's explicit yes in the chat, and only the approved
@@ -30,7 +30,7 @@ top of this contract.
 
 ## Turn start
 `gh pr view <N> --json state` for all own topics in Review. `MERGED` → (kb hook) → `hq.py metrics <team> <ID> --pr
-<key>#<N> --write` → board Done → archivist, without asking. PR events (CI red, conflict, comment) → `pr-shepherd` for
+<key>#<N> --write` → archivist, without asking. PR events (CI red, conflict, comment) → `pr-shepherd` for
 exactly that round. `loop.py where` shows a topic at its draft PR that nobody watches → start `pr_watch.py` again.
 
 ## Asking for decisions (question card)
@@ -47,7 +47,7 @@ exactly that round. `loop.py where` shows a topic at its draft PR that nobody wa
    a local start with a real login (name the port). No stop before the draft PR push.
 3. Office draft with external effect → text in the chat + question card "Publish?".
 4. Blocked (sudo, credentials, missing access, `review.max_rounds` without convergence) → `USER INPUT REQUIRED` + reason.
-Before every stop: update `resume.md` and commit.
+Before every stop: `hq.py set <ID> --waiting "<question>" --next "<next step>"` (only what changed) and commit.
 
 ## Brief to a member (in `packages/WP-NN.md`, point to it when spawning)
 - **Goal** (1–2 sentences, outcome not implementation) and **acceptance criteria** (checkable)
@@ -71,6 +71,10 @@ the member fixes it before the push (commit messages only via a new commit or a 
 
 ## Saving context
 - Read member results from files only as far as needed; trust handoff summaries, verify by gate.
-- Never read board or timelog files in full: `hq.py resume <team>` instead of `board.md`, topic timelog instead of team timelog.
-- `resume.md` ≤ 30 lines: state per active topic, next step, open questions to the owner.
+- Never read or edit `board.md`, `resume.md` or `Desk.md`: they are generated. `hq.py list <team>` has the open topics,
+  `list --done` the finished ones, `list --follow-ups` what was left over.
+- `hq.py` refuses with "before 0.5": show the owner the output of `hq.py migrate --dry-run`, run `hq.py migrate` after
+  their yes, then go through `resume-old.md` with them once.
+- A fresh session must be able to go on from `status.md`: `next` in one line, more only as a handover below the
+  frontmatter (≤ 15 lines, replaced, never appended).
 - At ~`limits.context_restart_pct` % context: save state, commit, `WORKING: fresh session with /agent-hq:<team>-lead continue`.

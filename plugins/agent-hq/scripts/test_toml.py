@@ -33,7 +33,7 @@ docs = []
 [[repos]]
 key = "api"
 path = "api"
-stack = "python-uv"
+stack = "python"
 
 [devserver]
 protected_ports = [

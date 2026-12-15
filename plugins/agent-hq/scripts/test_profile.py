@@ -201,16 +201,6 @@ stack = "python"
 stack_skill = "stack-python-custom"
 
 [[repos]]
-key = "legacy"
-path = "legacy"
-stack = "nextjs-pnpm"
-
-[[repos]]
-key = "legacy-py"
-path = "legacy-py"
-stack = "python-uv"
-
-[[repos]]
 key = "multi"
 path = "multi"
 stack = ["typescript", "react"]
@@ -272,14 +262,6 @@ stack_skill = ["stack-typescript:typescript", "my-plugin:ui"]
         self.assertEqual(P.expand_stacks(["nextjs", "typescript", "react"]), ["typescript", "react", "nextjs"])
         self.assertEqual(P.expand_stacks(["python", "nextjs"]), ["python", "typescript", "react", "nextjs"])
         self.assertEqual(P.expand_stacks(["other"]), [])
-        self.assertEqual(P.expand_stacks(["nextjs-pnpm"]), ["typescript", "react", "nextjs"])
-
-    def test_legacy_aliases(self):
-        prof = P.Profile.load(self.write(self.REPOS))
-        self.assertEqual(prof.stack_skills("legacy"), [self.TS, self.REACT, self.NEXT])
-        self.assertEqual(prof.stack_skills("legacy-py"), ["stack-python:python"])
-        self.assertEqual(P.resolve_stack_skills(prof.repo("legacy"))["legacy"], {"nextjs-pnpm": "nextjs"})
-        self.assertEqual(P.resolve_stack_skills(prof.repo("web"))["legacy"], {})
 
     def test_empty_stack_skill_falls_through(self):
         prof = P.Profile.load(self.write(MINIMAL + "[[repos]]\nkey = 'a'\npath = 'a'\nstack = 'go'\nstack_skill = ''\n"))
@@ -301,7 +283,6 @@ stack_skill = ["stack-typescript:typescript", "my-plugin:ui"]
         self.assertEqual(repos["multi"]["stack"], ["typescript", "react"])
         self.assertEqual(repos["misc"]["stack_skills"], [])
         self.assertIsNone(repos["misc"]["stack_skill"])
-        self.assertEqual(repos["legacy-py"]["stack_skills"], ["stack-python:python"])
         self.assertEqual(repos["explicit"]["stack_skills"], ["my-plugin:go"])
 
 

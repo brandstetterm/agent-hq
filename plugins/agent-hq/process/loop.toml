@@ -4,6 +4,7 @@
 # [nodes.<id>]
 # kind    = lead (the lead itself) | agent (subagents) | gate (leaving it needs green gates) | human (the owner; the
 #           turn may end here) | end
+# column  = board column while the topic is at this step (left out: the column stays)
 # label   = name in the graph · do = the lead's instruction at this step · signal = stop line of a human step
 # next    = allowed next steps, the usual one first · labels = { <next> = "text on the arrow" }
 # handoff = true: this gate step needs the handoff gates too · on_red = steps a red gate may go to
@@ -14,12 +15,14 @@
 [nodes.intake]
 kind = "lead"
 label = "Intake"
-do = "Create the topic (hq.py), settle the branch base, look up affected knowledge."
+column = "Research"
+do = "The topic exists (hq.py new). Settle the branch base, look up affected knowledge."
 next = ["research", "design"]
 
 [nodes.research]
 kind = "agent"
 label = "Research"
+column = "Research"
 do = "researcher writes research.md; set the panel level (none, small, full) with a one-line reason."
 next = ["panel", "decision", "design"]
 labels = { panel = "panel", decision = "questions", design = "clear" }
@@ -27,6 +30,7 @@ labels = { panel = "panel", decision = "questions", design = "clear" }
 [nodes.panel]
 kind = "agent"
 label = "Expert panel"
+column = "Research"
 do = "Experts per role in parallel, then one rebuttal round; result in expert-panel.md."
 next = ["decision", "design"]
 labels = { decision = "dissent", design = "consensus" }
@@ -34,32 +38,37 @@ labels = { decision = "dissent", design = "consensus" }
 [nodes.decision]
 kind = "human"
 label = "Decision round"
+column = "Decision"
 signal = "USER INPUT REQUIRED"
-do = "Question card(s) to the owner, logged as open in the decision log. No answer: end the turn."
+do = "Question card(s) to the owner, logged as open in the decision log, and hq.py set --waiting. No answer: end the turn."
 next = ["design"]
 labels = { design = "answered" }
 
 [nodes.design]
 kind = "lead"
 label = "Design"
+column = "Design"
 do = "Revise design.md, cut work packages with disjoint owned files, write the briefs."
 next = ["tests"]
 
 [nodes.tests]
 kind = "agent"
 label = "Tests first"
+column = "In Progress"
 do = "test-writer per work package: failing tests along the acceptance criteria."
 next = ["implement"]
 
 [nodes.implement]
 kind = "agent"
 label = "Implement"
+column = "In Progress"
 do = "implementer per work package until green, small commits. After PR feedback: mechanical fixes by the pr-shepherd, everything else by the implementer."
 next = ["gates"]
 
 [nodes.gates]
 kind = "gate"
 label = "Gates"
+column = "In Progress"
 do = "gates.py run --wt <worktree>. Green for HEAD: go on. Red: give the output to the role it names."
 next = ["review", "implement"]
 labels = { review = "pass", implement = "fail" }
@@ -67,6 +76,7 @@ labels = { review = "pass", implement = "fail" }
 [nodes.review]
 kind = "agent"
 label = "Review"
+column = "In Progress"
 do = "reviewer on the diff (later rounds: only the fix diff), ui-verifier for visible UI. Blockers go back to implement."
 next = ["panel-review", "handoff", "implement"]
 labels = { panel-review = "pass + panel", handoff = "pass", implement = "blocker" }
@@ -74,6 +84,7 @@ labels = { panel-review = "pass + panel", handoff = "pass", implement = "blocker
 [nodes.panel-review]
 kind = "agent"
 label = "Panel review"
+column = "In Progress"
 do = "The panel reviews the whole diff, only if a panel ran before."
 next = ["handoff", "implement"]
 labels = { handoff = "pass", implement = "blocker" }
@@ -82,6 +93,7 @@ labels = { handoff = "pass", implement = "blocker" }
 kind = "gate"
 handoff = true
 label = "Handoff"
+column = "In Progress"
 do = "gates.py run --handoff and hq.py idcheck, then pr-shepherd: push and draft PR."
 next = ["pr", "implement"]
 labels = { pr = "pass", implement = "fail" }
@@ -89,14 +101,16 @@ labels = { pr = "pass", implement = "fail" }
 [nodes.pr]
 kind = "human"
 label = "Draft PR"
+column = "Review"
 signal = "REVIEW READY"
-do = "PR link and risk card to the owner; keep pr_watch.py running. CI red, conflict or comment: ci. The owner wants changes: implement."
+do = "hq.py set --pr; PR link and risk card to the owner; keep pr_watch.py running. CI red, conflict or comment: ci. The owner wants changes: implement."
 next = ["implement", "ci", "done"]
 labels = { implement = "review notes", ci = "CI red / comment", done = "merged" }
 
 [nodes.ci]
 kind = "agent"
 label = "PR feedback"
+column = "In Progress"
 do = "pr-shepherd classifies the findings. Something to change: implement. Nothing to change: pr."
 next = ["implement", "pr"]
 labels = { implement = "finding", pr = "nothing to fix" }
@@ -104,13 +118,15 @@ labels = { implement = "finding", pr = "nothing to fix" }
 [nodes.done]
 kind = "end"
 label = "Merged"
-do = "Merge detected: hq.py metrics, board Done."
+column = "Done"
+do = "Merge detected: hq.py metrics."
 next = ["archive"]
 
 [nodes.archive]
 kind = "agent"
 label = "Archive"
-do = "archivist: archive note, worktrees removed. Then loop.py end <ID>."
+column = "Done"
+do = "archivist: archive note, hq.py close, worktrees removed. Then loop.py end <ID>."
 next = []
 
 [flows.feature]

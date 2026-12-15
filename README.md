@@ -25,7 +25,7 @@ features it is where things go wrong:
 | **Tests** | Written after the code, if at all | Written first, by a different agent, from the acceptance criteria |
 | **Decisions** | Made on the fly, buried in the chat | Asked as question cards with a recommendation, logged, never silently reverted |
 | **Your job** | Steer every step, correct the same mistakes again | Answer decisions and review a draft PR — two planned stops per task |
-| **After a context reset** | A compacted summary of the chat | Every decision and finding is a committed file; a fresh session continues from `resume.md` |
+| **After a context reset** | A compacted summary of the chat | Every decision and finding is a committed file; a fresh session continues from the topic's `status.md` |
 | **Guardrails** | The permission rules you set up yourself | Prebuilt hooks block `--no-verify`, merges, killing your dev server, unlimited review-bot fix rounds |
 | **Learning** | A `CLAUDE.md` you maintain by hand | Metrics per task; `/agent-hq:retro` proposes rules from the corrections you had to repeat |
 
@@ -173,7 +173,7 @@ form. All three open as one vault. In the loop:
 
 - **Decisions with their reasons**, not only the result: every question card, its options and your answer.
 - **Nothing lives only in a chat.** Subagents write their result to a file and hand the lead a short summary
-  (≤ 15 lines). A fresh session continues from `resume.md`; you see what waits on you in `Desk.md`.
+  (≤ 15 lines). A fresh session continues from the topic's `status.md`; you see what waits on you in `Desk.md`.
 - **One archive note per topic**, linked to its PR: decisions, metrics, follow-ups.
 - **The team learns.** `/agent-hq:retro` reads the archive and turns repeated corrections into rules you approve
   (`learnings.md`), so the same mistake is not made twice.
@@ -192,13 +192,13 @@ It is plain Markdown in your repo — no database, no service. Search it with `g
 
 | Moment | File | Written by |
 |--------|------|------------|
-| A task arrives | `board.md` (Backlog), new folder `topics/B-014-…/` from the templates | lead via `hq.py` |
+| A task arrives | new folder `topics/B-014-…/` with its `status.md` | lead via `hq.py` |
 | Research | `research.md`: facts, affected files, risks, open questions | researcher |
 | Expert panel | `expert-panel.md`: one perspective per role, with evidence | lead (roles), experts |
 | Decision round | decision log in `design.md`: question, options, your answer | lead |
 | Design | `design.md` revision, one brief per work package in `packages/WP-01.md` | lead |
 | Review | `ledger.md`: every finding with its decision; later rounds never reverse it | lead, from reviewer findings |
-| Every step and stop | `timelog.md` (topic and team), `resume.md`, `Desk.md` | lead via `hq.py` |
+| Every step and stop | `status.md`, `timelog.md`; from them `board.md`, `resume.md`, `Desk.md` | lead via `hq.py` |
 | Done | `archive/B-014-….md`: decisions, PR links, metrics, follow-ups | archivist |
 
 ## What gets created in your project
@@ -220,10 +220,10 @@ my-project/
     ├── me/tasks.md         ✎ you   drop new tasks here
     ├── build/  office/             one area per team
     │   ├── board.md        ⚙ hq.py Backlog → Research → Decision → Design → Ready → In Progress → Review → Done
-    │   ├── resume.md       ⚑ lead  ≤ 30 lines: where a fresh session picks up
-    │   ├── timelog.md      ⚙ hq.py one row per finished topic
+    │   ├── resume.md       ⚙ hq.py open topics with next step, open follow-ups
     │   ├── inbox/                  incoming work, one file each
     │   ├── topics/B-014-csv-export/
+    │   │   ├── status.md           column, open question, next step, PRs
     │   │   ├── research.md  design.md  ledger.md  expert-panel.md  timelog.md
     │   │   └── packages/WP-01.md   the brief one subagent works from
     │   └── archive/                finished topics with metrics
@@ -278,7 +278,7 @@ Yes. agent-hq's skills and agents are namespaced (`agent-hq:…`), and your own 
 
 agent-hq is built for one owner per lead session. In a team, share the rules — commit `profile.toml` and
 `learnings.md` — and give each person their own notes folder (or keep notes in a separate git repo with
-`work.git = true`), so boards and `resume.md` never conflict. `office-lead` is the team-facing part: it drafts
+`work.git = true`), so topics never conflict. `office-lead` is the team-facing part: it drafts
 reviews of colleagues' PRs in your voice.
 </details>
 
@@ -325,7 +325,7 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 | A brief names a stack skill that isn't installed | `claude plugin install stack-<name>@agent-hq --scope project`, or `/agent-hq:new-stack <name>` |
 | A guard blocks a command you really want | The deny message names the override, e.g. `AGENT_HQ_ALLOW_FULL_SUITE=1` |
 | A push is refused: "push gate" | The gates are not green for the last commit; the message names the command. Softer: `[loop] enforce = "warn"` |
-| The lead lost the thread after a long session | `/agent-hq:build-lead continue` — it restarts from `resume.md` |
+| The lead lost the thread after a long session | `/agent-hq:build-lead continue` — it restarts from the topics' `status.md` |
 
 ## Documentation
 
@@ -338,7 +338,7 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 
 ## Status
 
-`0.4.0` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
+`0.5.0` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
 [issues](https://github.com/brandstetterm/agent-hq/issues). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License

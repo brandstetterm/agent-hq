@@ -8,7 +8,7 @@ Every part of agent-hq, where it lives and what it does at runtime. Back to the 
 | **Process + contracts** | `plugins/agent-hq/process/` | The rules the lead and every subagent read first: loop, stop points, blocker definition |
 | **Roles** (11 subagents) | `plugins/agent-hq/agents/` | Spawned by the lead as `agent-hq:<role>`, one work package each — see [Roles](roles.md) |
 | **Templates** | `plugins/agent-hq/templates/` | Research, design, work package, ledger — copied into each topic |
-| **`hq.py`** | `plugins/agent-hq/scripts/` | Boards, timelog, Desk, metrics, ID check, scoped commits, doctor — so the lead never hand-edits big files ([CLI](hq-cli.md)) |
+| **`hq.py`** | `plugins/agent-hq/scripts/` | Status of the topics, the board, resume and Desk made from it, timelog, metrics, ID check, scoped commits, doctor ([CLI](hq-cli.md)) |
 | **Gates** | `[[gates]]` in your profile, run by `plugins/agent-hq/scripts/gates.py` | Your checks, run on every change and recorded per commit; a push needs a green record ([Add a gate](../how-to/add-a-gate.md)) |
 | **Loop** | `plugins/agent-hq/process/loop.toml`, `scripts/loop.py` | The build loop as a graph: allowed steps, the lead's instruction at each ([How the loop works](../explanation/the-loop.md)) |
 | **PR watcher** | `plugins/agent-hq/scripts/pr_watch.py` | Waits in the background and wakes the lead on CI results, conflicts and comments ([Watch pull requests](../how-to/watch-pull-requests.md)) |

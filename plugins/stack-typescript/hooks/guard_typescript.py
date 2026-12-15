@@ -17,7 +17,7 @@ explicit request).
 
 Scope: acts only when the folder the command runs in (hook `cwd`, adjusted by a leading `cd <dir> &&` or a package
 manager's `-C/--dir/--prefix/--cwd <dir>`) lies inside a [[repos]] entry of the agent-hq profile whose `stack`
-contains typescript, react or nextjs (or the legacy nextjs-pnpm), or whose `stack_skill` names one of the
+contains typescript, react or nextjs, or whose `stack_skill` names one of the
 stack-typescript / stack-react / stack-nextjs skills. The profile is `.agent-hq/profile.toml`, found via env
 AGENT_HQ_PROFILE or upwards from cwd / CLAUDE_PROJECT_DIR. Without a profile it acts when that folder (or a parent
 up to the git root) has a JavaScript lockfile (pnpm-lock.yaml, package-lock.json, yarn.lock, bun.lock, bun.lockb).
@@ -37,8 +37,8 @@ from typing import Any, Optional
 
 NAME = "stack-typescript guard"
 OVERRIDE = "AGENT_HQ_ALLOW_FULL_SUITE"
-STACKS = {"typescript", "react", "nextjs", "nextjs-pnpm"}
-SKILL_PLUGINS = {"stack-typescript", "stack-react", "stack-nextjs", "stack-nextjs-pnpm"}
+STACKS = {"typescript", "react", "nextjs"}
+SKILL_PLUGINS = {"stack-typescript", "stack-react", "stack-nextjs"}
 LOCKFILES = ("pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "bun.lock", "bun.lockb")
 
 WRAPPERS = {"sudo", "env", "command", "exec", "nohup", "time", "nice", "xargs", "!"}

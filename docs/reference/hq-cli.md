@@ -1,7 +1,7 @@
 # hq.py reference
 
-Every command and option of `hq.py`, the bookkeeping script the leads and the archivist use instead of hand-editing
-boards, timelogs and the Desk. Back to the [README](../../README.md).
+Every command and option of `hq.py`, the script with which the leads and the archivist keep the state of the
+topics. Back to the [README](../../README.md).
 
 ## Calling it
 
@@ -29,7 +29,7 @@ Put them before the command.
 
 - `<team>`: `build` or `office`.
 - `<ID>`: a topic ID with the team's prefix from `[ids]`, e.g. `B-014`. Anything else fails with
-  `error: 'X-1' is not a build ID (expected B-NNN)`.
+  `error: 'X-1' is not a topic ID (expected B-NNN or O-NNN)`.
 - `<column>`: `Backlog`, `Research`, `Decision`, `Design`, `Ready`, `In Progress`, `Review`, `Done`. Case-insensitive;
   a unique prefix is enough (`rev`, `in progress`, `in-progress`).
 
@@ -38,42 +38,147 @@ Put them before the command.
 
 **Examples** below are illustrative: paths, dates and SHAs will differ.
 
-## `board`
+## Where a topic stands
+
+Each topic has one file that says where it stands, `<team>/topics/<ID>-<slug>/status.md`:
+
+```markdown
+---
+id: B-014
+title: CSV export for orders
+column: Review
+flow: feature
+step: pr
+waiting: "Use ; or , as separator?"
+next: Work in the review notes
+prs: ["web#512"]
+updated: 2026-03-04 11:40
+---
+
+Optional handover for the next session, up to 15 lines.
+```
+
+| Field | Meaning | Set by |
+|-------|---------|--------|
+| `column` | Place on the board | `loop.py step` in the build loop, else `set --column` |
+| `flow`, `step` | Place in the [loop](../explanation/the-loop.md); empty outside it | `loop.py` |
+| `waiting` | Open question to the owner. Puts the topic on the Desk | `set --waiting`; cleared when the loop leaves a step of the owner |
+| `next` | Next step, one line | `set --next` |
+| `prs` | Pull requests | `set --pr` |
+
+You may correct the file by hand, also in an editor that shows the frontmatter as properties; then run `hq.py views`.
+Unknown keys and the text below stay as they are.
+
+`board.md`, `resume.md` and `Desk.md` are **generated** from these files and the archive on every change. Edits there are
+lost, and git ignores them, so parallel sessions never conflict in them.
+
+## `new`
 
 ```text
-hq.py board <team> <ID> <column> [--line TEXT] [--slug SLUG]
+hq.py new <team> --slug SLUG --title TEXT [--column C] [--waiting TEXT] [--next TEXT] [--pr KEY#N …]
 ```
 
-Moves the line `- [<ID>] …` in `<team>/board.md` to `<column>` (inserted right under the heading, newest first). A
-line already in that column is updated in place. Duplicates of the same ID are removed. Rewrites `Desk.md` afterwards.
-
-| Option | Meaning |
-|--------|---------|
-| `--line TEXT` | New line text, with or without the leading `- [<ID>]`. Required when the ID is not on the board yet |
-| `--slug SLUG` | Prepended to the line text when creating it; picks one entry when the ID appears with different slugs |
-
-Line format on the board: `- [<ID>] <slug> — <short text> (<PR url optional>)`.
+Creates a topic with the next free ID: folder plus `status.md`, column Backlog unless `--column` says otherwise. Two
+sessions calling it at the same moment get different IDs. On two computers that sync later the same ID can occur twice;
+`doctor` reports it.
 
 ```console
-$ hq.py board build B-001 backlog --slug csv-export --line "Add CSV export to the reports page"
-created B-001; B-001 -> Backlog
-$ hq.py board build B-001 decision
-B-001 -> Decision
+$ hq.py new build --slug csv-export --title "CSV export for orders"
+B-014 -> /home/alex/shop/notes/work/build/topics/B-014-csv-export
 ```
 
-## `next-id`
+## `set`
 
 ```text
-hq.py next-id <team>
+hq.py set <ID> [--column C] [--title TEXT] [--waiting TEXT] [--next TEXT] [--pr KEY#N …]
 ```
 
-Prints the next free topic ID of the team. It scans `board.md`, `timelog.md` and the folders `topics/`, `archive/`
-and `inbox/`.
+Changes the named fields only. `--waiting ""` clears the question, `--pr` adds to the list. If another session changed
+the topic in the last 30 minutes, a warning says so; the change is made all the same.
 
 ```console
-$ hq.py next-id build
-B-015
+$ hq.py set B-014 --waiting "Use ; or , as separator?"
+B-014: waiting = Use ; or , as separator?
 ```
+
+## `list`
+
+```text
+hq.py list [<team>] [--all | --waiting | --done [N] | --follow-ups] [--width N]
+```
+
+| Option | Shows |
+|--------|-------|
+| (none) | Open topics by column, newest change first, with question, next step and PRs |
+| `--all` | The same with the backlog |
+| `--waiting` | Only what waits on the owner: an open question, or column Decision or Review |
+| `--done [N]` | The last `N` (20) finished topics with date, result, elapsed and agent time |
+| `--follow-ups` | Unchecked `- [ ]` lines under `## Follow-ups` in the archive notes |
+| `--width N` | Cuts lines after `N` characters (200) |
+
+```console
+$ hq.py list build
+Review:
+  [B-014] csv-export — CSV export for orders · web#512
+    waiting: Use ; or , as separator?
+    next: Work in the review notes
+Also: 3 in the backlog (--all) · 1 open follow-ups (--follow-ups)
+```
+
+## `close`
+
+```text
+hq.py close <ID> RESULT
+```
+
+Run it when the archive note `<team>/archive/<ID>-<slug>.md` is written and the topic folder still exists. It adds
+`closed`, `result`, `started`, `elapsed`, `agent` and `prs` to the note's frontmatter and moves the topic to Done. The
+archivist calls it.
+
+```console
+$ hq.py close B-014 "Merged, 1 review round"
+B-014 closed: Merged, 1 review round · elapsed 26h 28m · agent 47m
+```
+
+Open ends go into the note as a checklist. They show in `resume.md` until the box is checked:
+
+```markdown
+## Follow-ups
+- [ ] After the next production release: check the export for timeouts
+```
+
+## `views`
+
+```text
+hq.py views
+```
+
+Rewrites `board.md`, `resume.md` of both teams and `Desk.md`. Needed only after a fresh clone or a correction by hand.
+With `[work] git = true` it also keeps the three out of git through the work root's `.gitignore`.
+
+The Desk lists topics with a question or in Decision first, then those in Review:
+
+```markdown
+# Desk
+
+## Decision needed (1)
+
+- **build** [B-014] csv-export — CSV export for orders — **Use ; or , as separator?** · [web#512](https://github.com/example-org/web/pull/512) · [design](build/topics/B-014-csv-export/design.md)
+
+## Review / approval (0)
+
+- nothing
+```
+
+## `migrate`
+
+```text
+hq.py migrate [--dry-run]
+```
+
+Once, for a work root from before 0.5: creates a `status.md` for each open board line and lists contradictions. Deletes
+nothing. Steps: [Update](../how-to/update.md#04--05-one-status-file-per-topic). Until then every command that reads or
+writes topics stops with a message and changes nothing.
 
 ## `log`
 
@@ -81,8 +186,8 @@ B-015
 hq.py log <team> <ID> TEXT... [--stage S] [--blockers N] [--minutes M] [--sid UUID]
 ```
 
-Appends one timestamped line to `<team>/topics/<ID>-*/timelog.md` (or to `<team>/timelog.md` when the topic folder
-does not exist). Tags are written only when given; `metrics` reads only these tags, never the free text.
+Appends one timestamped line to `<team>/topics/<ID>-*/timelog.md`, or for an archived topic to `## Log` in its archive
+note. Tags are written only when given; `metrics` reads only these tags, never the free text.
 
 | Option | Meaning |
 |--------|---------|
@@ -98,70 +203,6 @@ $ hq.py log build B-001 "WP-01 review round 1: missing test for empty report" --
 -> /home/alex/shop/notes/work/build/topics/B-001-csv-export/timelog.md
 ```
 
-## `summary`
-
-```text
-hq.py summary <team> <ID> PHASE RESULT
-```
-
-Appends a balance row to the table `| Date | ID | Phase | Result |` in `<team>/timelog.md`. The result gets the
-elapsed time since the first logged line and the sum of `min=` tags appended. Used once per finished topic, usually
-by the archivist.
-
-```console
-$ hq.py summary build B-001 "Done" "draft PR merged, 1 review round"
-| 2026-03-04 | B-001 | Done | draft PR merged, 1 review round (elapsed 26h 28m since 2026-03-03 09:12, agent 47m) |
-```
-
-## `resume`
-
-```text
-hq.py resume <team> [--width N]
-```
-
-Prints the open items of the board: every column except Backlog and Done, each line truncated to `--width`
-characters (default 140). The leads read this instead of `board.md`.
-
-```console
-$ hq.py resume build
-Decision:
-  [B-001] csv-export — Add CSV export to the reports page
-Review:
-  [B-002] footer-typo — Fix the footer typo (https://github.com/example-org/web/pull/41)
-```
-
-Empty board: `(no open topics)`.
-
-## `desk`
-
-```text
-hq.py desk
-```
-
-Rewrites `<work_root>/Desk.md` from the Decision and Review columns of both boards, with a link to each topic's main
-note. `board` does this automatically; call `desk` after manual board edits.
-
-```console
-$ hq.py desk
--> /home/alex/shop/notes/work/Desk.md
-```
-
-Resulting `Desk.md`:
-
-```markdown
-# Desk
-
-Waiting on Alex, generated from the boards (2026-03-03 10:05). Do not edit by hand.
-
-## Decision needed (1)
-
-- **build** [B-001] csv-export — Add CSV export to the reports page · [design](build/topics/B-001-csv-export/design.md)
-
-## Review / approval (0)
-
-- nothing
-```
-
 ## `metrics`
 
 ```text
@@ -171,8 +212,8 @@ hq.py metrics <team> <ID> [--pr KEY#N | owner/repo#N | PR-URL] [--write]
 Prints a metrics block for one topic:
 
 - blockers and rounds per stage (from the `log` tags only), review rounds (reviewer + panel + ui-verifier + bot),
-  agent time (sum of `min=`), the topic's balance rows;
-- with a PR (via `--pr`, or the PR URL on the topic's board line): PR created → merged time, lines split into prod,
+  agent time (sum of `min=`);
+- with a PR (via `--pr`, else the last one in the topic's `prs`): PR created → merged time, lines split into prod,
   test and docs, the test:prod ratio, and the change-failure signal: fix or revert PRs merged within 14 days that
   touch the same prod files.
 
@@ -225,7 +266,8 @@ hq.py commit <message> [paths...]
 Commits work-root changes, if `[work] git` is `true` and the work root lies inside a git repository. It stages only
 the given paths (relative to the work root, or absolute inside it; a folder stands for the changed files below it),
 or without paths, the files below the work root that differ from HEAD (including new and deleted files). It commits
-with `--only`, so files another session staged stay out. Never `git add -A`.
+with `--only`, so files another session staged stay out. Never `git add -A`. If another session holds git's lock, it
+tries again for some seconds. Generated files that git still tracks from before 0.5 leave git with the first commit.
 
 ```console
 $ hq.py commit "B-001: decision — waiting for answers"
@@ -290,8 +332,8 @@ ask first:      gh pr comment; gh pr review; gh issue create; gh issue comment; 
 standing ok:    push own draft PR branch; fix pushes to own draft PRs; CI rerun; archive after merge
 ```
 
-A repo with `stack = "other"` shows `skills — (gates in learnings.md)`; a list shows as `stack typescript, my-layer`;
-a legacy alias shows as written (`stack nextjs-pnpm · skills stack-typescript:typescript, stack-react:react, stack-nextjs:nextjs`). A subproject line looks like:
+A repo with `stack = "other"` shows `skills — (gates in learnings.md)`; a list shows as `stack typescript, my-layer`.
+A subproject line looks like:
 
 ```text
 repo web       /home/alex/shop/apps/web · subproject apps/web of /home/alex/shop · example-org/shop · base main · stack nextjs · skills stack-typescript:typescript, stack-react:react, stack-nextjs:nextjs
@@ -309,11 +351,12 @@ line is `✗`. `/agent-hq:init --check` runs exactly this and reports the result
 | Check | ✗ error | ! warning |
 |-------|---------|-----------|
 | Profile | not found or invalid | — |
-| Work root | missing, not writable, or `Desk.md`, `build/board.md`, `office/board.md` missing | — |
+| Work root | missing, not writable, a team folder missing, or `board.md` / `resume.md` from before 0.5 (hint: `hq.py migrate`) | a generated file missing (hint: `hq.py views`) |
+| Topics | — | no `status.md`, or one that cannot be read; the ID of an existing topic folder used for another topic too |
 | Work root git (`[work] git = true`) | the work root is not inside a git work tree, or the repo it is in ignores it (`git check-ignore`; hint: `git init -b main` in the work root for an own notes repo, or un-ignore it to track the notes in the product repo) | — |
 | Repos | none in the profile | — |
 | Per repo: path | path missing or not inside any git work tree; `base` exists neither locally nor as `origin/<base>` in the checkout the path belongs to | — |
-| Per repo: stack skills (one line each) | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md"); a legacy alias `nextjs-pnpm` / `python-uv` (names the replacement, removed in 0.5.0) |
+| Per repo: stack skills (one line each) | project-local `stack-<n>` whose `.claude/skills/stack-<n>/SKILL.md` is missing (hint: `/agent-hq:new-stack <n> <key>`); a stack name that no longer exists, `nextjs-pnpm` / `python-uv` (names the replacement) | plugin skill not installed for this project (hint: the `claude plugin install` command); `stack = "other"` ("gates must be in .agent-hq/learnings.md") |
 | Per repo: gates | — | no `[[gates]]` for the repo (pushes are not checked) |
 | Gates and loop | `.agent-hq/loop.toml` invalid (names the mistake) | commands left in `[review] extra_gates`; `[loop] enforce = "off"` although gates exist |
 | `gh` | — | not on PATH, or `gh auth status` fails |
@@ -349,8 +392,23 @@ doctor: 1 error(s), 1 warning(s)
 
 | File | Written by |
 |------|------------|
-| `<work_root>/<team>/board.md` | `board` |
-| `<work_root>/Desk.md` | `board`, `desk` |
+| `<work_root>/<team>/topics/<ID>-<slug>/status.md` | `new`, `set`, `close`, `migrate`, `loop.py` |
+| `<work_root>/<team>/board.md`, `resume.md`, `<work_root>/Desk.md` | generated by each of these and by `views` |
 | `<work_root>/<team>/topics/<ID>-<slug>/timelog.md` | `log` |
-| `<work_root>/<team>/timelog.md` | `summary` (and `log` when no topic folder exists) |
+| `<work_root>/<team>/archive/<ID>-<slug>.md`, frontmatter | `close` |
 | `<work_root>/<team>/topics/<ID>-<slug>/metrics.md` or `archive/<ID>-<slug>.md` | `metrics --write` |
+
+`<team>/timelog.md`, the balance table of versions before 0.5, is not written any more. If it exists, `list --done` still
+reads results from it.
+
+## Older commands
+
+They work on the status files until 0.6.0 and print what to use instead:
+
+| Before 0.5 | Now |
+|------------|-----|
+| `next-id <team>`, then `board … --line` | `new <team> --slug … --title …` |
+| `board <team> <ID> <column>` | `set <ID> --column …` |
+| `resume <team>` | `list <team>` |
+| `summary <team> <ID> PHASE RESULT` | `close <ID> RESULT` |
+| `desk` | `views` |

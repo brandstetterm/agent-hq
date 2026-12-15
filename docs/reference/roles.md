@@ -29,7 +29,7 @@ and which model they run on. Back to the [README](../../README.md).
 | `reviewer` | build · review | no Edit/Write/NotebookEdit | opus · high | nothing (verdict in the handoff) |
 | `ui-verifier` | build · review of visible UI | no Edit/Write/NotebookEdit | sonnet · medium | nothing (report and screenshots in the handoff) |
 | `pr-shepherd` | build · handoff, CI and bot rounds | all | sonnet · medium | push, draft PR, mechanical fix commits, one timelog line |
-| `archivist` | both · close | all | haiku · low | `archive/<ID>-<slug>.md`, board/timelog via `hq.py`, removes topic folder and worktrees |
+| `archivist` | both · close | all | haiku · low | `archive/<ID>-<slug>.md`, `hq.py close`, removes topic folder and worktrees |
 | `pr-reviewer` | office · PR review | no Edit/NotebookEdit; Write only its result file | opus · high | verdict and comment drafts (the result file its brief names) |
 | `issue-writer` | office · issue drafts | no Edit/NotebookEdit; Write only its draft file | sonnet · medium | issue drafts with ready-to-run `gh api` commands |
 | `governance-analyst` | office · CI and repo governance | no Edit/NotebookEdit; Write only its result file | sonnet · medium | research note with a recommendation |
@@ -107,12 +107,12 @@ and which model they run on. Back to the [README](../../README.md).
 ## archivist
 
 - **Purpose:** close a finished topic.
-- **Brief:** topic, the files to summarize, worktrees and dev-server PIDs to remove, the `resume.md` line to drop,
-  and (with kb-vault) the durable knowledge to hand over. It never writes feature-atlas cards.
+- **Brief:** topic, the files to summarize, worktrees and dev-server PIDs to remove, and
+  (with kb-vault) the durable knowledge to hand over. It never writes feature-atlas cards.
 - **Steps:** optional knowledge handover → `archive/<ID>-<slug>.md` (≤ 40 lines: summary, final decisions, links,
-  metrics, follow-ups) → `hq.py summary` and `hq.py board … Done` → delete the topic folder → remove worktrees (blocked
-  if they have uncommitted changes) → drop the resume line → follow-ups for the other team into its `inbox/`.
-- Never reads `board.md`, `Desk.md` or the team timelog; never commits (the lead does).
+  metrics, follow-ups as a checklist) → `hq.py close` → delete the topic folder → remove worktrees (blocked
+  if they have uncommitted changes) → follow-ups for the other team into its `inbox/`.
+- Never reads the generated `board.md`, `resume.md` or `Desk.md`; never commits (the lead does).
 
 ## pr-reviewer
 
