@@ -315,7 +315,7 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 
 ## Status
 
-`0.2.2` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
+`0.3.1` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
 [issues](https://github.com/brandstetterm/agent-hq/issues). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
