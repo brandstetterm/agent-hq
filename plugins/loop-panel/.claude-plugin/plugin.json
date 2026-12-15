@@ -1,0 +1,22 @@
+{
+  "name": "loop-panel",
+  "version": "0.1.0",
+  "description": "Optional live panel for agent-hq: /loop-panel shows the build loop as a graph with the current step, gate results, pull request state and loop counts. Read-only.",
+  "keywords": [
+    "agent-hq",
+    "panel",
+    "workflow",
+    "gates"
+  ],
+  "dependencies": [
+    "agent-hq"
+  ],
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "author": {
+    "name": "Manuel Brandstetter",
+    "url": "https://github.com/brandstetterm"
+  },
+  "homepage": "https://github.com/brandstetterm/agent-hq",
+  "repository": "https://github.com/brandstetterm/agent-hq"
+}
