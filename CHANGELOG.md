@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2026-12-16
 agent-hq no longer depends on one harness or one model provider: the same team runs in Claude Code, OpenCode and Codex.
 - agent-hq: **`hq.py harness install opencode codex`** writes skills, roles and hooks in the format of each harness. Models
   per harness in the profile (`[harness.opencode] strong = "…"`). Notes and loop state are shared, so a topic can start in
