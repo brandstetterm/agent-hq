@@ -57,7 +57,7 @@ the chat (≤ 10 lines) and stop; write nothing.
 - Show the detected repos as a short table in the chat (key, path, checkout, base, stack).
 
 ## 2. One question card
-`AskUserQuestion` (no tool → the same as a numbered list in the chat), recommendation first, only missing values:
+A question card (no tool → the same as a numbered list in the chat), recommendation first, only missing values:
 1. **Owner name** — options: the git user name (recommended), "Other" for free text.
 2. **Chat language** — options: `en` (recommended unless the owner writes in another language), the language the owner
    uses in this chat, "Other".

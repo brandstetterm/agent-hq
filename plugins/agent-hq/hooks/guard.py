@@ -37,6 +37,9 @@ backtick; quoted text and heredoc bodies never count, so a commit message may me
       push through with a notice, "off" disables the rule. Override: AGENT_HQ_ALLOW_UNGATED_PUSH=1.
   Without a profile only (a), (b), (d) with the default cap and (e) with an empty allow-list apply.
 
+Other harnesses (`--harness codex|opencode`, see process/harness.md) send the same JSON. They cannot "ask": there (e)
+denies, and the lead repeats the call with AGENT_HQ_ALLOW_API_WRITE=1 after the owner's yes in the chat.
+
 The guard fails open: malformed input or an internal error never blocks a tool call.
 """
 from __future__ import annotations
@@ -54,6 +57,7 @@ from typing import Any, Optional
 READ_OVERRIDE = "AGENT_HQ_ALLOW_FULL_READ"
 BOT_OVERRIDE = "AGENT_HQ_ALLOW_BOT_ROUND"
 PUSH_OVERRIDE = "AGENT_HQ_ALLOW_UNGATED_PUSH"
+API_OVERRIDE = "AGENT_HQ_ALLOW_API_WRITE"
 DEFAULT_MAX_ROUNDS = 3
 SCAN_CAP_BYTES = 2 * 1024 * 1024
 CHUNK = 64 * 1024
@@ -381,7 +385,8 @@ def load_profile(cwd: str):
 def is_read_only_role(agent_type: Optional[str], roles: list) -> bool:
     if not agent_type:
         return False
-    return agent_type in roles or agent_type.rsplit(":", 1)[-1] in roles
+    name = re.sub(r"^agent-hq[:-]", "", agent_type)  # agent-hq:reviewer, outside Claude Code agent-hq-reviewer
+    return bool({agent_type, name, name.rsplit(":", 1)[-1]} & set(roles))
 
 
 def exceeds_lines(path: Path, max_lines: int) -> bool:
@@ -521,12 +526,25 @@ def evaluate(data: dict, profile: Any = _UNSET) -> Optional[dict]:
     return gate
 
 
+def without_ask(out: Optional[dict], command: str) -> Optional[dict]:
+    """The decision for a harness whose hooks know no "ask"."""
+    d = (out or {}).get("hookSpecificOutput") or {}
+    if d.get("permissionDecision") != "ask":
+        return out
+    if os.environ.get(API_OVERRIDE) == "1" or f"{API_OVERRIDE}=1" in command:
+        return None
+    return {"hookSpecificOutput": {**d, "permissionDecision": "deny", "permissionDecisionReason": (
+        f"{d['permissionDecisionReason']} Show the owner the content and ask; after their yes repeat it with {API_OVERRIDE}=1.")}}
+
+
 def main() -> int:
     try:
         data = json.loads(sys.stdin.read() or "{}")
         if not isinstance(data, dict):
             return 0
         out = evaluate(data)
+        if "--harness" in sys.argv:
+            out = without_ask(out, str((data.get("tool_input") or {}).get("command") or ""))
     except Exception as e:  # fail open
         print(f"agent-hq guard: internal error, allowing ({e})", file=sys.stderr)
         return 0

@@ -299,6 +299,86 @@ def verdict(wt: Path, need_handoff: bool, prof: Any = None) -> tuple[bool, str]:
     return True, "gates green for HEAD"
 
 
+# ---------------------------------------------------------------- git pre-push hook
+
+PUSH_OVERRIDE = "AGENT_HQ_ALLOW_UNGATED_PUSH"
+HOOK_MARK = "# agent-hq pre-push"
+NO_SHA = re.compile(r"0+")
+
+
+def pre_push(wt: Path, lines: list[str], prof: Any = None) -> tuple[int, str]:
+    """(exit code, message) for git's pre-push lines `<local ref> <sha> <remote ref> <sha>`. Same rule as the guard of
+    the harness, but git itself asks: it holds in every harness, in scripts and for people."""
+    prof = prof or profile_for(wt)
+    if prof is None or prof.enforce == "off" or os.environ.get(PUSH_OVERRIDE) == "1" or not jobs_for(prof, wt, None, True):
+        return 0, ""
+    base, head = prof.checkout_repos(wt)[0][0]["base"], git(wt, "rev-parse", "HEAD")
+    for line in lines:
+        parts = line.split()
+        if len(parts) != 4 or NO_SHA.fullmatch(parts[1]) or not parts[2].startswith("refs/heads/"):
+            continue
+        branch, is_first = parts[2][len("refs/heads/"):], bool(NO_SHA.fullmatch(parts[3]))
+        if branch == base:
+            continue
+        ok, why = verdict(wt, is_first, prof) if parts[1] == head else (False, "it is not HEAD here, push it from its own worktree")
+        if ok:
+            continue
+        run = f"python3 {Path(__file__).resolve()} run --wt {shlex.quote(str(wt))}{' --handoff' if is_first else ''}"
+        text = f"agent-hq push gate, {branch}: {why}. Run the gates: {run}"
+        if prof.enforce == "warn":
+            return 0, text
+        return 1, f"{text}\nOnly with the owner's explicit okay: {PUSH_OVERRIDE}=1 git push …"
+    return 0, ""
+
+
+def cmd_pre_push(a) -> int:
+    for k in [k for k in os.environ if k.startswith("GIT_")]:  # git points its hooks at one repository; we ask about several
+        del os.environ[k]
+    try:
+        code, text = pre_push(toplevel(Path.cwd()), sys.stdin.read().splitlines())
+    except Exception as e:  # fail open, like every guard of agent-hq
+        code, text = 0, f"agent-hq push gate skipped ({e})"
+    if text:
+        print(text, file=sys.stderr)
+    return code
+
+
+def hook_state(repo: Path) -> tuple[str, Path]:
+    """(ours | missing | foreign, file) of the pre-push hook in this checkout. Foreign also means a hooks folder set by
+    core.hooksPath (husky and the like): it belongs to the project."""
+    p = Path(git(repo, "rev-parse", "--git-path", "hooks/pre-push"))
+    p = p if p.is_absolute() else repo / p
+    if p.is_file():
+        return ("ours" if HOOK_MARK in p.read_text(encoding="utf-8", errors="replace") else "foreign"), p
+    return ("foreign" if git(repo, "config", "--default", "", "--get", "core.hooksPath") else "missing"), p
+
+
+def hook_line() -> str:
+    return f"python3 {shlex.quote(str(Path(__file__).resolve()))} pre-push"
+
+
+def cmd_hook(a) -> int:
+    repo = toplevel(Path(a.wt))
+    state, p = hook_state(repo)
+    if a.remove:
+        if state == "ours":
+            p.unlink()
+        print(f"{p}: {'removed' if state == 'ours' else 'not ours, nothing removed'}")
+        return 0
+    if state == "foreign":
+        print(f"{p}: the project has its own git hooks, nothing changed. Add this line to its pre-push hook yourself, "
+              f"before anything that reads stdin:\n  {hook_line()} || exit 1")
+        return 1
+    script = shlex.quote(str(Path(__file__).resolve()))
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(f"#!/bin/sh\n{HOOK_MARK}: gates.py hook --remove takes it away\n"
+                 f"[ -f {script} ] || {{ echo 'agent-hq push gate skipped: {Path(__file__).name} is gone' >&2; exit 0; }}\n"
+                 f"exec {hook_line()}\n", encoding="utf-8")
+    p.chmod(0o755)
+    print(f"{p}: installed, for every worktree of this repository")
+    return 0
+
+
 # ---------------------------------------------------------------- detect
 
 JS = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
@@ -492,6 +572,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         if name in ("run", "check"):
             s.add_argument("--handoff", action="store_true", help="with the handoff gates (before the first push)")
         s.set_defaults(fn=fn)
+    s = sub.add_parser("hook", help="the push gate as git pre-push hook of a checkout")
+    s.add_argument("--wt", default=".", help="checkout (default: current folder)")
+    s.add_argument("--remove", action="store_true")
+    s.set_defaults(fn=cmd_hook)
+    s = sub.add_parser("pre-push", help="called by git")
+    s.set_defaults(fn=cmd_pre_push)
     s = sub.add_parser("detect")
     s.add_argument("--repo", help="[[repos]] key (default: all)")
     s.set_defaults(fn=cmd_detect)

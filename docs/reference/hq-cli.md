@@ -277,6 +277,27 @@ committed 4 file(s) as 3f2a9c1
 Other outputs: `nothing to commit`, `skipped: [work] git is false`, `skipped: <root> is not inside a git repository`.
 A path outside the work root is an error.
 
+## `harness`
+
+```bash
+hq.py harness install [opencode] [codex] [--dry-run]
+hq.py harness check
+hq.py harness remove [opencode] [codex]
+```
+
+Writes the skills, roles and hooks of agent-hq into the project in the format of other harnesses
+([how-to](../how-to/use-another-harness.md)). `install` without a name refreshes what is installed; run it after every
+update of agent-hq and after changes to `[harness.<name>]`, `[[repos]]` or `[kb]`. `remove` without a name removes all.
+
+| Path | For |
+|---|---|
+| `.agents/skills/<plugin>-<skill>/` | both |
+| `.opencode/agents/agent-hq-<role>.md`, `.opencode/plugins/agent-hq.js` | OpenCode |
+| `.codex/agents/agent-hq-<role>.toml`, `.codex/hooks.json` | Codex |
+
+The files hold absolute paths, so they are local to the machine and listed in `.git/info/exclude`. A file agent-hq did not
+write, or that was edited since, is left alone and named with `!` (exit 1). `check` exits 1 when something is out of date.
+
 ## `idcheck`
 
 ```text
@@ -403,7 +424,7 @@ reads results from it.
 
 ## Older commands
 
-They work on the status files until 0.6.0 and print what to use instead:
+They work on the status files until 0.7.0 and print what to use instead:
 
 | Before 0.5 | Now |
 |------------|-----|

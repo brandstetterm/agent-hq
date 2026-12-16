@@ -41,7 +41,7 @@ Where an approved change lands:
    - late blockers (panel, bot, owner, post-merge) from `hq.py metrics` / archive metrics
    - control question: "Would our numbers show it if the agents stopped helping?"
 4. Proposals in the chat: per proposal problem (with a number), change (file), scope tag, expected effect, risk. Max 5.
-   Then a question card (`AskUserQuestion`, recommendation first; no tool → numbered list). Protocol in
+   Then a question card (recommendation first; no tool → numbered list). Protocol in
    `<work_root>/build/archive/retro-<YYYY-MM-DD>.md`. `hq.py commit "retro: proposals <date>"`. **Stop** with
    `USER INPUT REQUIRED: retro decisions`.
 5. After approval: apply per scope (above), record the answers in the protocol, `hq.py commit "retro: <summary>"`.

@@ -219,6 +219,24 @@ reviewer = "opus"
 researcher = "haiku"
 ```
 
+## `[harness.opencode]`, `[harness.codex]`
+
+Which models the roles use outside Claude Code. Without an entry a role uses the model of the session. Read by
+`hq.py harness install`, so run that again after a change.
+
+| Key | Type | Default | Meaning |
+|-----|------|---------|---------|
+| `strong` | string | `""` | Model for expert, implementer, pr-reviewer, reviewer, test-writer |
+| `standard` | string | `""` | Model for governance-analyst, issue-writer, pr-shepherd, researcher, ui-verifier |
+| `light` | string | `""` | Model for archivist |
+| `<role>` | string | — | Model for one role, wins over the three above |
+
+```toml
+[harness.opencode]
+strong = "provider/large-model"      # as `opencode models` prints it
+reviewer = "other-provider/model"    # a second opinion from another provider
+```
+
 ## `[kb]` (kb-vault and feature-atlas plugins)
 
 | Key | Type | Default | Example | Read by |

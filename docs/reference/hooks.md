@@ -61,6 +61,17 @@ round, the draft PR or the end) and the final message names no stop line (`USER 
 `WORKING`). The reason names the topics and their next steps. The second attempt to stop always passes. Sessions
 without topics in the loop never notice it. `[loop] enforce = "warn"` shows you a notice instead, `"off"` disables it.
 
+## The same hooks in OpenCode and Codex
+
+`hq.py harness install` connects `guard.py`, the guards of your stack packs and `loop_stop.py` there. Differences:
+
+| | OpenCode | Codex |
+|---|---|---|
+| Connected by | `.opencode/plugins/agent-hq.js` | `.codex/hooks.json`, runs only after you trusted it with `/hooks` |
+| Rule (e), API writes | refused; after your yes the lead repeats it with `AGENT_HQ_ALLOW_API_WRITE=1` | same |
+| Rule (c), read brake | reads and `cat` | `cat` only, Codex has no read tool |
+| Stop hook | sends the session on with a new message; not in `opencode run`, which exits first | as in Claude Code |
+
 ## Stack guard (`stack-typescript`, `hooks/guard_typescript.py`)
 
 Matcher: `Bash`. Installed with the `stack-typescript` plugin (so also for React and Next.js repos, which install it

@@ -60,7 +60,7 @@ The `README.md` in your work root still describes the old files; replace it with
 Also changed:
 
 - **The column follows the loop step.** Rules in `learnings.md` that ask for `hq.py board …` after a step can go.
-- **Own skills or scripts** that call `board`, `next-id`, `resume`, `summary` or `desk` work until 0.6.0
+- **Own skills or scripts** that call `board`, `next-id`, `resume`, `summary` or `desk` work until 0.7.0
   ([replacements](../reference/hq-cli.md#older-commands)).
 - **`stack = "nextjs-pnpm"` or `"python-uv"`** no longer resolves, as announced: write `"nextjs"` or `"python"`.
 

@@ -30,7 +30,7 @@ for PR reviews and terms, routes and paths for issues; with `kb-vault:kb-vault`,
 - **`issue: …`** → issue-writer topic. **`governance: …`** → governance-analyst topic. **`research: …` / other text** →
   `researcher` first.
 
-## 3. Team (`subagent_type`)
+## 3. Team
 | Task | Agent |
 |------|-------|
 | Colleague PR review / re-review | `agent-hq:pr-reviewer` |

@@ -22,6 +22,8 @@ agent-hq/                                  marketplace repo
       .claude-plugin/plugin.json
       process/process.md                   the loop (build + office), review rules, gates principle
       process/contracts/lead.md  member.md
+      process/harness.md                   how Claude Code, OpenCode and Codex do what the texts ask for
+      harness/opencode.js                  plugin that connects the hooks in OpenCode
       templates/topic/*.md                 research, design, work-package, ledger, decision-round, expert-panel, review-note
       templates/work/**                    skeleton copied by init into work_root
       templates/profile.toml               profile template copied by init
@@ -68,6 +70,10 @@ agent-hq/                                  marketplace repo
 - In skill and agent Markdown, reference plugin files as `${CLAUDE_PLUGIN_ROOT}/…`
   (e.g. `${CLAUDE_PLUGIN_ROOT}/process/process.md`, `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/hq.py …`).
   Claude Code substitutes it in skill/agent bodies and hook commands. It is NOT set as an env var in Bash.
+- Skills, roles and contracts stay neutral: "question card", "start role `agent-hq:<role>`", "in the background". Tool names of
+  one harness belong only in `process/harness.md`.
+- `scripts/harness.py` generates the files for OpenCode and Codex from the skills and roles: frontmatter stays one line per
+  key, a role's `model` is `opus` (strong), `sonnet` (standard) or `haiku` (light).
 - Cross-plugin references (a stack skill or a kb-vault/feature-atlas script from a core prompt) go by **skill name**,
   never by path:
   `agent-hq:…`, `stack-typescript:typescript`, `stack-react:react`, `stack-nextjs:nextjs`, `stack-python:python`,
@@ -167,6 +173,13 @@ api_allow = []                   # gh api path prefixes the guard lets write wit
 [models]                         # optional per-role overrides, alias or full id
 # reviewer = "opus"
 
+# Models outside Claude Code (hq.py harness install). Empty: the model of the session. strong = expert, implementer, reviewers,
+# test-writer; light = archivist; standard = the rest. A role name works too.
+# [harness.opencode]
+# strong = "provider/large-model"
+# [harness.codex]
+# strong = "large-model"
+
 [kb]                             # only used with the kb-vault (root, exclude) and feature-atlas (atlas_dir) plugins
 root = "notes"                   # vault root (work.root usually sits inside it)
 atlas_dir = "Product/Feature Atlas"
@@ -250,7 +263,7 @@ hq.py ... doctor                                           setup check, one line
                                                            exit 1 if any ✗ (profile, work root, work root git, repos,
                                                            stack skills, gh, git user, worktree dir ignored)
 ```
-Older commands, kept until 0.6.0 and used by no prompt: `board`, `next-id`, `resume`, `summary`, `desk`.
+Older commands, kept until 0.7.0 and used by no prompt: `board`, `next-id`, `resume`, `summary`, `desk`.
 Stages for `--stage`: `gates, reviewer, panel, ui-verifier, bot, owner, post-merge`.
 Teams: `build`, `office`. Columns match case-insensitively by prefix.
 Log lines are written as `- YYYY-MM-DD HH:MM <ID> [stage=<s> blockers=<n> min=<m>] text` — metrics parse the
@@ -267,6 +280,9 @@ owner's permission prompt). Overrides by env var with prefix `AGENT_HQ_`
 (e.g. `AGENT_HQ_ALLOW_FULL_READ=1`). Each guard has a unit test file that feeds sample JSON.
 
 A hook that enforces a step of the process reads a record or state and never does the work itself (fast, no timeout).
+
+The same scripts run in OpenCode and Codex (`--harness <name>`: an `"ask"` becomes a refusal with an override). Change a hook
+only together with `test_harness_live.py`, which runs both against a fake model.
 
 ## 10. Versioning
 All plugins start at `version: "0.1.0"`. Repo `CHANGELOG.md` lists changes per plugin.

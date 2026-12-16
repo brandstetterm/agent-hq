@@ -1,12 +1,22 @@
 # Changelog
 
+## 0.6.0 — unreleased
+agent-hq no longer depends on one harness or one model provider: the same team runs in Claude Code, OpenCode and Codex.
+- agent-hq: **`hq.py harness install opencode codex`** writes skills, roles and hooks in the format of each harness. Models
+  per harness in the profile (`[harness.opencode] strong = "…"`). Notes and loop state are shared, so a topic can start in
+  one harness and go on in another. How: [Use OpenCode or Codex](docs/how-to/use-another-harness.md).
+- agent-hq: **the push gate as git hook**, `gates.py hook`: git itself refuses a branch without green gates, in every
+  harness and for people. Hooks a project already has stay as they are.
+- agent-hq: skills and contracts say what to do; `process/harness.md` says how each harness does it.
+- Not available outside Claude Code: the PR watcher in the background and `loop-panel`.
+
 ## 0.5.0 — 2026-12-16
 One status file per topic. Parallel sessions no longer overwrite each other's board. **Needs a step after updating:**
 `hq.py migrate`, see [Update](docs/how-to/update.md#04--05-one-status-file-per-topic).
 - agent-hq: each topic's state is in `topics/<ID>-<slug>/status.md` (column, loop step, open question, next step, PRs).
   `board.md`, `resume.md` and `Desk.md` are generated from it and no longer in git.
 - agent-hq: new `hq.py new` (reserves the ID, safe in parallel), `set`, `list`, `close`, `views`, `migrate`. `board`,
-  `next-id`, `resume`, `summary` and `desk` work on the status files until 0.6.0.
+  `next-id`, `resume`, `summary` and `desk` work on the status files until 0.7.0.
 - agent-hq: **the board column follows the loop step** (`column` per step in `loop.toml`); leaving a step of the owner
   clears the open question. `loop.py resume` continues from `status.md` on another computer.
 - agent-hq: what remains of a finished topic is a checklist in its archive note and shows in `resume.md` until checked.

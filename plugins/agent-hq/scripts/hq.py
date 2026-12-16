@@ -28,7 +28,7 @@ Topics (source: <team>/topics/<ID>-<slug>/status.md; board.md, resume.md and Des
   views   Rewrites board.md, resume.md and Desk.md (every change does this by itself).
   migrate [--dry-run]
           Once, for a work root from before 0.5: one status.md per open board line. Deletes nothing.
-  Until 0.6.0 the older commands still work on the status files: board, next-id, resume, summary, desk.
+  Until 0.7.0 the older commands still work on the status files: board, next-id, resume, summary, desk.
 
 More commands
   log     <team> <ID> TEXT [--stage S] [--blockers N] [--minutes M] [--sid UUID]
@@ -47,6 +47,10 @@ More commands
           the given paths (relative to the work root, or absolute; must lie inside it) or, without paths, the
           files under the work root that changed since HEAD (incl. untracked). Never stages anything else and
           commits with `--only`, so files other sessions staged stay out.
+  harness install|check|remove [opencode] [codex] [--dry-run]
+          Skills, roles and hooks for other harnesses, generated into the project (.agents/skills, .opencode, .codex),
+          kept out of git, models from profile [harness.<name>]. Run install again after an update of agent-hq.
+          Never touches files it did not write; check exits 1 when something is not up to date.
   idcheck <repo-path|repo-key> <base>
           Scans added lines of `git diff <base>...HEAD` and the messages of `git log <base>..HEAD` with the
           profile's leak pattern (topic IDs, WP numbers, ledger / review-round wording). Exit 1 on hits.
@@ -297,10 +301,10 @@ def cmd_migrate(ctx: Ctx, a) -> None:
     print("\n".join(migrate.run(ctx.root, ctx.profile, a.dry_run)))
 
 
-# ---------------------------------------------------------------- commands from before 0.5 (until 0.6.0)
+# ---------------------------------------------------------------- commands from before 0.5 (until 0.7.0)
 
 def older(instead: str) -> None:
-    print(f"! older command, removed in 0.6.0. Now: {instead}", file=sys.stderr)
+    print(f"! older command, removed in 0.7.0. Now: {instead}", file=sys.stderr)
 
 
 def cmd_board(ctx: Ctx, a) -> None:
@@ -1167,6 +1171,7 @@ def run_doctor(profile_arg: Optional[str], root_arg: Optional[str]) -> Doctor:
         for repo in prof.repos:
             doctor_repo(doc, prof, repo)
         doctor_gates(doc, prof)
+        doctor_harness(doc, prof)
         doctor_work_git(doc, prof, root)
         doctor_tools(doc, prof.project_root)
         doctor_worktree_ignored(doc, prof)
@@ -1179,6 +1184,71 @@ def cmd_doctor(a) -> int:
     doc = run_doctor(a.profile, a.root)
     print(doc.report())
     return 1 if doc.failed else 0
+
+
+# ---------------------------------------------------------------- other harnesses
+
+def cmd_harness(ctx: Ctx, a) -> int:
+    import harness as H
+    try:
+        return run_harness(H, ctx.profile, a)
+    except H.HarnessError as e:
+        raise HQError(str(e)) from e
+
+
+def run_harness(H, prof, a) -> int:
+    if prof is None or prof.path is None:
+        raise HQError("no profile found — create .agent-hq/profile.toml first")
+    now = H.manifest(prof)["harnesses"]
+    wrong = [n for n in a.names if n not in P.HARNESSES]
+    if wrong or (a.action == "install" and not (a.names or now)):
+        raise HQError(f"name a harness: {', '.join(P.HARNESSES)} (Claude Code loads the plugins itself)")
+    if a.action == "install":
+        want = [n for n in P.HARNESSES if n in now or n in a.names]
+    elif a.action == "remove":
+        want = [n for n in now if a.names and n not in a.names]
+    else:
+        want = now
+    if a.action == "check" and not now:
+        print("no other harness installed")
+        return 0
+    is_dry = a.action == "check" or a.dry_run
+    todo = H.plan(prof, want) if is_dry else H.apply(prof, want)
+    for word, rels in (("would write" if is_dry else "wrote", todo["write"]),
+                       ("would remove" if is_dry else "removed", todo["remove"])):
+        if rels:
+            print(f"{word} {len(rels)} files" + "".join(f"\n  {r}" for r in rels))
+    for rel in todo["keep"]:
+        print(f"! {rel} is not from agent-hq or was edited by hand: left as it is")
+    if not any(todo.values()):
+        print(f"up to date: {', '.join(want) or 'no other harness'}")
+    if a.action == "install" and not is_dry:
+        print("Restart the harness in this project." + (" Codex: trust the hooks once with /hooks." if "codex" in want else ""))
+        print("Recommended: the push gate in git itself, per repository: gates.py hook --wt <checkout>")
+    return 1 if todo["keep"] or (a.action == "check" and any(todo.values())) else 0
+
+
+def doctor_harness(doc: Doctor, prof) -> None:
+    import harness as H
+    now = H.manifest(prof)["harnesses"]
+    if not now:
+        return
+    try:
+        changed = sum(len(v) for v in H.plan(prof, now).values())
+    except H.HarnessError as e:
+        doc.add(WARN, f"harness files for {', '.join(now)}: {e}")
+        return
+    if changed:
+        doc.add(WARN, f"harness files for {', '.join(now)}: {changed} not up to date — hq.py harness install")
+    else:
+        doc.add(OK, f"harness files for {', '.join(now)} up to date")
+    import gates
+    for repo in prof.repos:
+        where = prof.resolve_path(repo["path"])
+        if not where.is_dir() or not any(g["repo"] in ("", repo["key"]) for g in prof.data["gates"]):
+            continue
+        if gates.hook_state(where)[0] == "missing":
+            doc.add(WARN, f"{repo['key']}: no git pre-push hook, so only the harness holds the push gate — gates.py hook --wt {where}")
 
 
 # ---------------------------------------------------------------- CLI
@@ -1223,12 +1293,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     mi.add_argument("--dry-run", action="store_true")
     mi.set_defaults(fn=cmd_migrate)
 
-    b = sub.add_parser("board", help="older form of set / new (until 0.6.0)")
+    b = sub.add_parser("board", help="older form of set / new (until 0.7.0)")
     b.add_argument("team"); b.add_argument("id"); b.add_argument("column")
     b.add_argument("--line"); b.add_argument("--slug")
     b.set_defaults(fn=cmd_board)
 
-    n = sub.add_parser("next-id", help="older form of new (until 0.6.0)")
+    n = sub.add_parser("next-id", help="older form of new (until 0.7.0)")
     n.add_argument("team")
     n.set_defaults(fn=cmd_next_id)
 
@@ -1240,11 +1310,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     lg.add_argument("--sid", help="session UUID (prefix)")
     lg.set_defaults(fn=cmd_log)
 
-    s = sub.add_parser("summary", help="older form of close (until 0.6.0)")
+    s = sub.add_parser("summary", help="older form of close (until 0.7.0)")
     s.add_argument("team"); s.add_argument("id"); s.add_argument("phase"); s.add_argument("result")
     s.set_defaults(fn=cmd_summary)
 
-    r = sub.add_parser("resume", help="older form of list (until 0.6.0)")
+    r = sub.add_parser("resume", help="older form of list (until 0.7.0)")
     r.add_argument("team"); r.add_argument("--width", type=int, default=200)
     r.set_defaults(fn=cmd_resume)
 
@@ -1265,6 +1335,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     pr = sub.add_parser("profile", help="print the resolved profile")
     pr.add_argument("--json", action="store_true")
     pr.set_defaults(fn=cmd_profile)
+
+    ha = sub.add_parser("harness", help="skills, roles and hooks for OpenCode and Codex")
+    ha.add_argument("action", choices=("install", "check", "remove")); ha.add_argument("names", nargs="*", metavar="NAME")
+    ha.add_argument("--dry-run", action="store_true")
+    ha.set_defaults(fn=cmd_harness)
 
     dr = sub.add_parser("doctor", help="check the setup (profile, work root, repos, stack skills, tools)")
     dr.set_defaults(fn=None)

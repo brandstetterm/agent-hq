@@ -36,6 +36,18 @@ gates RED for 3f2a9c104 (4 changed files, handoff)
 - The record is `agent-hq-gates.json` in the worktree's git dir. A push needs: same commit, no red `block` gate, all
   current `block` gates with their current command, and the handoff run for the first push of a branch.
 
+### `gates.py hook`
+
+```bash
+gates.py hook --wt <checkout> [--remove]
+```
+
+Installs the push gate as git `pre-push` hook of that repository, for all its worktrees. Same rule as guard rule (f), but git
+asks: it holds in every harness, in scripts and for you. Base branch, tags and deletions pass; `[loop] enforce` applies;
+`AGENT_HQ_ALLOW_UNGATED_PUSH=1` in front of the push is the way past it. Git can be told to skip its hooks; guard rule (a)
+refuses that to agents. If the project has its own hooks (a `pre-push` file or `core.hooksPath`, as husky sets it), nothing
+is changed and the command prints the line to add.
+
 ## `loop.py`
 
 Keeps each topic's step. Graph and meaning: [How the loop works](../explanation/the-loop.md). `start`, `step` and `end` also

@@ -146,7 +146,7 @@ def read_state(prof: Any, tid: str) -> dict:
 
 
 def write_state(prof: Any, st: dict) -> None:
-    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")  # outside a session the last one stays
+    sid = T.session_id()  # outside a session the last one stays
     if sid:
         st["sid"] = sid
     gates.write_json(prof.state_path("loop", f"{st['topic']}.json"), st)

@@ -85,6 +85,7 @@ DEFAULTS: dict[str, Any] = {
         "api_allow": [],
     },
     "models": {},
+    "harness": {},
     "kb": {"root": "", "atlas_dir": ""},
     "gates": [],
     "loop": {"enforce": "block"},
@@ -97,6 +98,8 @@ BOT_DEFAULTS: dict[str, Any] = {"name": "", "login": "", "ignore": ""}
 ENFORCE = ("off", "warn", "block")
 REPO_DEFAULTS: dict[str, Any] = {"github": "", "base": "main", "stack": "other", "stack_skill": "",
                                   "rules": [], "docs": []}
+HARNESS_TIERS = ("strong", "standard", "light")   # what a role needs; [harness.<name>] says which model that is
+HARNESSES = ("opencode", "codex")                 # besides Claude Code, which loads the plugins itself
 REQUIRED = (("project", "name"), ("project", "owner"), ("work", "root"))
 
 # Process-internal wording that must never reach a product repo (diffs, commit messages); topic IDs are added
@@ -539,6 +542,11 @@ def _validate(d: dict[str, Any]) -> None:
             errors.append(f"{label}: github must look like owner/repo")
     if d["loop"]["enforce"] not in ENFORCE:
         errors.append(f"[loop] enforce must be one of: {', '.join(ENFORCE)}")
+    for name, models in d["harness"].items():
+        if name not in HARNESSES:
+            errors.append(f"[harness.{name}] is unknown, use one of: {', '.join(HARNESSES)}")
+        elif not isinstance(models, dict) or not all(isinstance(v, str) for v in models.values()):
+            errors.append(f"[harness.{name}] must map {', '.join(HARNESS_TIERS)} or a role to a model name")
     errors += _gate_errors(d["gates"], seen) + _bot_errors(d["review_bots"])
     if errors:
         raise ProfileError("; ".join(errors))

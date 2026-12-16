@@ -90,6 +90,13 @@ api_allow = []                   # gh api path prefixes that may write without a
 [models]                         # optional per-role overrides, alias or full id
 # reviewer = "opus"
 
+# Models outside Claude Code (hq.py harness install). Empty: the model of the session. strong = expert, implementer, reviewers,
+# test-writer; light = archivist; standard = the rest. A role name works too.
+# [harness.opencode]
+# strong = "provider/large-model"
+# [harness.codex]
+# strong = "large-model"
+
 [kb]                             # only used when kb-vault / feature-atlas is installed
 # root = "notes"                 # vault root (work.root usually sits inside it); kb-vault
 # atlas_dir = "Product/Feature Atlas"   # feature-atlas only
