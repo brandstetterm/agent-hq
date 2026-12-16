@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-16
 One status file per topic. Parallel sessions no longer overwrite each other's board. **Needs a step after updating:**
 `hq.py migrate`, see [Update](docs/how-to/update.md#04--05-one-status-file-per-topic).
 - agent-hq: each topic's state is in `topics/<ID>-<slug>/status.md` (column, loop step, open question, next step, PRs).
