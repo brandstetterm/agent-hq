@@ -40,7 +40,7 @@ were research, triage or deliberately handed elsewhere. The process itself went 
 a draft PR than watch a terminal.
 
 **Not the right tool** for one-line fixes (just ask Claude, or use `fast:`), throwaway prototypes, or a tight token
-budget: a full task runs several subagents and costs more than one session. It needs Claude Code.
+budget: a full task runs several subagents and costs more than one session. It needs Claude Code, OpenCode or Codex.
 
 ## In 60 seconds
 
@@ -55,7 +55,7 @@ own draft-PR branch and re-run CI.
 
 ## Quickstart
 
-Requirements: Claude Code, `git`, `gh` (logged in), Python ≥ 3.9 for the bundled `hq.py` helper.
+Requirements: Claude Code ([OpenCode and Codex](docs/how-to/use-another-harness.md) work too), `git`, `gh` (logged in), Python ≥ 3.9 for the bundled `hq.py` helper.
 
 ```bash
 # 1 · once per machine
@@ -265,7 +265,7 @@ Each role has a model alias in its agent file; override any role in `[models]` o
 
 Your code goes to GitHub the usual way: the team pushes its own draft-PR branch. Anything published in your name —
 comments, reviews, issues, API writes — asks first; merging and marking a PR ready are blocked. The PR watcher only reads, through your `gh` login. Notes stay in your
-repo. The models see what Claude Code sees.
+repo. The models see what your harness sees.
 </details>
 
 <details><summary><b>Can I use it with superpowers or my own skills and agents?</b></summary>
@@ -332,13 +332,13 @@ profile. A framework on TypeScript or Python? Draft only the layer and keep the 
 | | |
 |---|---|
 | **Tutorial** | [Your first feature with agent-hq](docs/tutorial/first-feature.md) |
-| **How-to** | [Add your own gate](docs/how-to/add-a-gate.md) · [Watch pull requests](docs/how-to/watch-pull-requests.md) · [Customize the loop](docs/how-to/customize-the-loop.md) · [Use the loop panel](docs/how-to/use-the-loop-panel.md) · [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Build a feature atlas](docs/how-to/build-a-feature-atlas.md) · [Update](docs/how-to/update.md) |
+| **How-to** | [Add your own gate](docs/how-to/add-a-gate.md) · [Watch pull requests](docs/how-to/watch-pull-requests.md) · [Customize the loop](docs/how-to/customize-the-loop.md) · [Use the loop panel](docs/how-to/use-the-loop-panel.md) · [Add a stack](docs/how-to/add-a-stack.md) · [Add a role](docs/how-to/add-a-role.md) · [Customize for a project](docs/how-to/customize-for-a-project.md) · [Use kb-vault](docs/how-to/use-kb-vault.md) · [Build a feature atlas](docs/how-to/build-a-feature-atlas.md) · [Use OpenCode or Codex](docs/how-to/use-another-harness.md) · [Update](docs/how-to/update.md) |
 | **Reference** | [Building blocks](docs/reference/building-blocks.md) · [Profile](docs/reference/profile.md) · [hq.py](docs/reference/hq-cli.md) · [gates.py, loop.py, pr_watch.py](docs/reference/loop-cli.md) · [Hooks](docs/reference/hooks.md) · [Roles](docs/reference/roles.md) |
 | **Explanation** | [Why agent-hq works this way](docs/explanation/why-agent-hq.md) · [How the loop works](docs/explanation/the-loop.md) · [Where learnings go](docs/explanation/learnings.md) |
 
 ## Status
 
-`0.5.0` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
+`0.6.0` — young, but extracted from a process in daily production use. Expect rough edges and tell us about them in
 [issues](https://github.com/brandstetterm/agent-hq/issues). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License

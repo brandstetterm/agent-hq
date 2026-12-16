@@ -236,9 +236,16 @@ def save(topic: Topic, **changes: Any) -> Topic:
     return Topic(topic.team, topic.folder)
 
 
+def session_id() -> str:
+    """The session of the harness that runs this command, or "" outside one. AGENT_HQ_SESSION_ID is set by our
+    OpenCode plugin; Codex may run below Claude Code and then inherits its variable, so Codex comes first."""
+    return next((os.environ[k] for k in ("AGENT_HQ_SESSION_ID", "CODEX_SESSION_ID", "CLAUDE_CODE_SESSION_ID")
+                 if os.environ.get(k)), "")
+
+
 def claim(prof: Any, tid: str) -> str:
     """Note this session as the last one that changed the topic. Returns a warning when another one did so recently."""
-    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    sid = session_id()
     if not sid or prof.path is None:
         return ""
     path = prof.state_path("sessions", f"{tid}.json")

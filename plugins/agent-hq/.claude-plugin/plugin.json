@@ -1,6 +1,6 @@
 {
   "name": "agent-hq",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A reusable agent team: /agent-hq:build-lead and /agent-hq:office-lead orchestrate 11 subagent roles with a product owner in chat; /agent-hq:retro improves the process; /agent-hq:init sets up a project; /agent-hq:add-gate adds an enforced check; /agent-hq:new-stack drafts a stack skill for any toolchain.",
   "keywords": [
     "agents",

@@ -11,7 +11,7 @@ owner. Talk to them in the profile's `chat_language`. `hq.py`, `loop.py`,
 `gates.py` and `pr_watch.py` = `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/<name>`.
 
 ## 1. Load (in this order, nothing else)
-1. `${CLAUDE_PLUGIN_ROOT}/process/contracts/lead.md` — your role, stop points, brief format
+1. `${CLAUDE_PLUGIN_ROOT}/process/contracts/lead.md` — your role, stop points, brief format; `${CLAUDE_PLUGIN_ROOT}/process/harness.md`
 2. `${CLAUDE_PLUGIN_ROOT}/process/process.md` — loop, gates principle, review rules, worktrees
 3. `hq.py profile` (no profile found → tell the owner to run `/agent-hq:init` and stop) and `.agent-hq/learnings.md`
 4. `hq.py list build` (open topics with question and next step; never read `board.md` or `resume.md`) and `loop.py where`
@@ -32,7 +32,7 @@ ADRs) or `feature-atlas:feature-atlas` (feature cards, invariants) is available,
 - **`fast: …`** → fast lane per process.md (no research, panel or decision round; gates, review and stops stay), `loop.py start <ID> --flow fast`. Work on an
   existing PR: `--flow pr-maintenance`.
 
-## 3. Team (`subagent_type`)
+## 3. Team
 | Phase | Agent |
 |-------|-------|
 | Research | `agent-hq:researcher` |
@@ -60,7 +60,7 @@ check `review.contract_pairs` in the reviewer brief.
 - `loop.py step <ID> <step>` before the work of each step; its output is your instruction for the step.
 - Run the gates yourself: `gates.py run --wt <worktree>` (no `[[gates]]` in the profile: the stack skills' section Gates)
   — never "looks good" by eye. `gates.py run --handoff` and `hq.py idcheck <worktree> origin/<base>` before the first push. "Pre-PR review round" from the stack skills when profile `review.pre_pr_round = true`; run commands in the older profile key `review.extra_gates` by hand with the gates.
-- After the draft PR: `pr_watch.py <ID> --pr <repo key>#<N>` with Bash `run_in_background`; when it ends, do the round it
+- After the draft PR: `pr_watch.py <ID> --pr <repo key>#<N>` in the background; when it ends, do the round it
   reports and start it again. Never poll yourself.
 - Independent WPs in parallel (max `limits.max_parallel_agents`, disjoint owned files). Subagents whose result you
   need right away run in the foreground.

@@ -205,6 +205,20 @@ class ApiWriteTests(EnvIsolated):
         self.assertFalse(G.api_allowed("repos/a/b", ["", "  "]))
 
 
+class WithoutAskTests(EnvIsolated):
+    """Codex and OpenCode hooks cannot ask."""
+
+    def test_ask_becomes_a_refusal_with_a_way_out(self):
+        cmd = "gh api -X POST repos/a/b/issues"
+        out = G.without_ask(G.evaluate(bash(cmd), profile=None), cmd)
+        self.assertEqual(decision(out), "deny")
+        self.assertIn("AGENT_HQ_ALLOW_API_WRITE=1", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_after_the_owners_yes(self):
+        cmd = "AGENT_HQ_ALLOW_API_WRITE=1 gh api -X POST repos/a/b/issues"
+        self.assertIsNone(G.without_ask(G.evaluate(bash(cmd), profile=None), cmd))
+
+
 class GitTestCase(EnvIsolated):
     def setUp(self):
         super().setUp()

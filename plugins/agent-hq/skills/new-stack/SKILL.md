@@ -36,7 +36,7 @@ of its line. Remove the template's guidance comments. Keep it compact (aim for �
 
 ## 4. Ask the owner (one question card)
 Show in the chat: target path, repo, the gate commands per group (per-WP / after merge / handoff / forbidden) and how
-many are unverified. Then `AskUserQuestion` (no tool → numbered list): **Write it** (recommended) / **Adjust** (owner
+many are unverified. Then a question card (no tool → numbered list): **Write it** (recommended) / **Adjust** (owner
 says what) / **Cancel**. Add a second question only if there are unverified commands: "Run each gate command once in
 the repo to verify?" — Yes / No (recommended when they are slow). Run them only after a yes, one at a time, read-only
 commands only, and drop the marker from each that passes; report failures instead of fixing the repo.
